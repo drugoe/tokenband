@@ -1,6 +1,6 @@
-version=0.6.20
+version=0.6.21
 maturity=experimental
 license=MIT
-candidate_revision=20261128.4
+candidate_revision=20261129.1
 release_state=experimental_release
 published=true

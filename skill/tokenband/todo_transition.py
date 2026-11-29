@@ -11,6 +11,12 @@ import re
 import stat
 import sys
 import tempfile
+from uuid import uuid4
+
+if os.name == "nt":
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
 
 
 LOCK_NAME = ".TODO.md.lock"
@@ -105,15 +111,22 @@ def queue_guard(path):
         yield info
 
 
-def read_todo(path, *, for_write=False):
+@contextmanager
+def open_todo(path, *, for_write=False):
     info = plain_file(path.lstat())
     mode = os.O_RDWR if for_write else os.O_RDONLY
     flags = mode | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
     with os.fdopen(os.open(path, flags), "rb") as stream:
         if not os.path.samestat(info, plain_file(os.fstat(stream.fileno()))):
             fail("unsafe_path", "The TODO path changed while opening it.")
+        yield stream, info
+
+
+def read_todo(path, *, for_write=False, with_access=False):
+    with open_todo(path, for_write=for_write) as (stream, info):
         data = stream.read()
-    return data, info
+        security = access_identity(path, stream) if with_access else None
+    return data, info, security
 
 
 def fragment(value, name):
@@ -216,46 +229,212 @@ def fsync_parent(path):
             os.close(fd)
 
 
-def access_identity(path, info):
-    if os.name != "nt":
-        return info.st_uid, info.st_gid
+class WindowsFileSecurity:
+    OWNER_GROUP_DACL = 0x07
+    LABEL_SECURITY_INFORMATION = 0x10
+    ATTRIBUTE_SECURITY_INFORMATION = 0x20
+    SCOPE_SECURITY_INFORMATION = 0x40
+    NON_DACL_ACCESS = LABEL_SECURITY_INFORMATION | ATTRIBUTE_SECURITY_INFORMATION | SCOPE_SECURITY_INFORMATION
+    SE_FILE_OBJECT = 1
+    DACL_SECURITY_INFORMATION = 0x04
+    UNPROTECTED_DACL_SECURITY_INFORMATION = 0x20000000
+    SE_DACL_PROTECTED = 0x1000
+    SE_DACL_AUTO_INHERITED = 0x0400
+    SE_DACL_AUTO_INHERIT_REQ = 0x0100
+    # Owner/group/DACL defaulting, DACL presence, and DACL inheritance controls.
+    ACCESS_CONTROL_FLAGS = 0x150F
+    GENERIC_WRITE = 0x40000000
+    READ_CONTROL = 0x00020000
+    WRITE_DAC = 0x00040000
+    CREATE_NEW = 1
+    FILE_ATTRIBUTE_NORMAL = 0x80
+    ACL_SIZE_INFORMATION_CLASS = 2
+    ACL_HEADER_SIZE = 8
 
-    import ctypes
-    from ctypes import wintypes
+    def __init__(self):
+        advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        handle, dword, pointer = wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID
+        pointer_out = ctypes.POINTER(pointer)
+        word, boolean = wintypes.WORD, wintypes.BOOL
 
-    get_security = ctypes.WinDLL("advapi32", use_last_error=True).GetFileSecurityW
-    get_security.argtypes = (
-        wintypes.LPCWSTR, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
-        ctypes.POINTER(wintypes.DWORD),
-    )
-    get_security.restype = wintypes.BOOL
-    required = wintypes.DWORD()
-    owner_group_dacl = 0x07
-    get_security(str(path), owner_group_dacl, None, 0, ctypes.byref(required))
-    if ctypes.get_last_error() != 122 or not required.value:
-        raise ctypes.WinError(ctypes.get_last_error())
-    descriptor = ctypes.create_string_buffer(required.value)
-    if not get_security(str(path), owner_group_dacl, descriptor, required.value, ctypes.byref(required)):
-        raise ctypes.WinError(ctypes.get_last_error())
-    return descriptor.raw
+        class SecurityAttributes(ctypes.Structure):
+            _fields_ = [("length", dword), ("descriptor", pointer), ("inherit", boolean)]
+
+        class AclSizeInformation(ctypes.Structure):
+            _fields_ = [("ace_count", dword), ("bytes_in_use", dword), ("bytes_free", dword)]
+
+        self.attributes = SecurityAttributes
+        self.acl_size = AclSizeInformation
+        self.get_security = self.bind(advapi.GetSecurityInfo, dword, handle, dword, dword,
+                                      pointer_out, pointer_out, pointer_out, pointer_out, pointer_out)
+        self.get_control = self.bind(advapi.GetSecurityDescriptorControl, boolean, pointer,
+                                     ctypes.POINTER(word), ctypes.POINTER(dword))
+        self.set_control = self.bind(advapi.SetSecurityDescriptorControl, boolean, pointer, word, word)
+        self.sid_length = self.bind(advapi.GetLengthSid, dword, pointer)
+        self.get_acl = self.bind(advapi.GetAclInformation, boolean, pointer, pointer, dword, dword)
+        self.set_security = self.bind(advapi.SetSecurityInfo, dword, handle, dword, dword,
+                                      pointer, pointer, pointer, pointer)
+        self.set_file_security = self.bind(advapi.SetFileSecurityW, boolean, wintypes.LPCWSTR,
+                                           dword, pointer)
+        self.create_file = self.bind(kernel.CreateFileW, handle, wintypes.LPCWSTR, dword, dword,
+                                      ctypes.POINTER(SecurityAttributes), dword, dword, handle)
+        self.close_handle = self.bind(kernel.CloseHandle, boolean, handle)
+        self.local_free = self.bind(kernel.LocalFree, handle, handle)
+
+    @staticmethod
+    def bind(function, result, *parameters):
+        function.argtypes = parameters
+        function.restype = result
+        return function
+
+    @contextmanager
+    def descriptor(self, handle, *, check_non_dacl=False):
+        descriptor, dacl, projected = wintypes.LPVOID(), wintypes.LPVOID(), wintypes.LPVOID()
+        owner, group = wintypes.LPVOID(), wintypes.LPVOID()
+        flags = self.OWNER_GROUP_DACL | (self.NON_DACL_ACCESS if check_non_dacl else 0)
+        error = self.get_security(handle, self.SE_FILE_OBJECT,
+                                  flags, ctypes.byref(owner), ctypes.byref(group), ctypes.byref(dacl),
+                                  ctypes.byref(projected) if check_non_dacl else None,
+                                  ctypes.byref(descriptor))
+        if error:
+            raise ctypes.WinError(error)
+        try:
+            control, revision = wintypes.WORD(), wintypes.DWORD()
+            if not self.get_control(descriptor, ctypes.byref(control), ctypes.byref(revision)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            if not (owner and group and dacl):
+                fail("unsupported", "Cannot preserve a missing owner, group, or absent or null DACL.")
+            # These access-related projections require READ_CONTROL and exclude audit entries.
+            # Do not stage data if we cannot preserve an explicit label, claim, or policy.
+            if projected and self.acl_details(projected).ace_count:
+                fail("unsupported", "Cannot preserve a mandatory label, resource claim, or central access policy.")
+            yield descriptor, owner, group, dacl, control.value
+        finally:
+            self.local_free(descriptor)
+
+    def acl_details(self, acl):
+        size = self.acl_size()
+        if not self.get_acl(acl, ctypes.byref(size), ctypes.sizeof(size), self.ACL_SIZE_INFORMATION_CLASS):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return size
+
+    def identity(self, handle):
+        with self.descriptor(handle, check_non_dacl=True) as (_, owner, group, dacl, control):
+            size = self.acl_details(dacl)
+            acl = ctypes.string_at(dacl, size.bytes_in_use)
+            # Retain revision and exact ordered ACEs, including opaque data and inheritance
+            # flags. Ignore the ACL buffer capacity and its reserved fields.
+            return (ctypes.string_at(owner, self.sid_length(owner)),
+                    ctypes.string_at(group, self.sid_length(group)),
+                    control & self.ACCESS_CONTROL_FLAGS, acl[0], size.ace_count,
+                    acl[self.ACL_HEADER_SIZE:])
+
+    def set_legacy_dacl(self, temporary, descriptor):
+        if not self.set_file_security(str(temporary), self.DACL_SECURITY_INFORMATION, descriptor):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def restore_stale_inheritance(self, temporary, stage_info, descriptor):
+        # SetSecurityInfo can rederive inherited ACEs from the destination directory.
+        # The older file API accepts the whole DACL and its auto-inheritance request.
+        # Call it only on this empty, exclusive stage whose path still identifies its handle.
+        local_root(temporary.parent)
+        if not same_file(temporary, stage_info):
+            fail("unsafe_path", "The staged path changed before restoring Windows access metadata.")
+        inherit = self.SE_DACL_AUTO_INHERIT_REQ | self.SE_DACL_AUTO_INHERITED
+        if not self.set_control(descriptor, inherit | self.SE_DACL_PROTECTED, inherit):
+            raise ctypes.WinError(ctypes.get_last_error())
+        self.set_legacy_dacl(temporary, descriptor)
+        if not same_file(temporary, stage_info):
+            fail("unsafe_path", "The staged path changed while restoring Windows access metadata.")
+
+    def create_stage(self, temporary, source, security):
+        with self.descriptor(msvcrt.get_osfhandle(source.fileno())) as (descriptor, _, _, dacl, control):
+            protected = bool(control & self.SE_DACL_PROTECTED)
+            restore_inheritance = bool(control & self.SE_DACL_AUTO_INHERITED)
+            access = self.GENERIC_WRITE | self.READ_CONTROL
+            if restore_inheritance and not protected:
+                # Prevent parent inheritance while Windows creates the empty, exclusive stage.
+                mask = self.SE_DACL_PROTECTED | self.SE_DACL_AUTO_INHERIT_REQ
+                if not self.set_control(descriptor, mask, self.SE_DACL_PROTECTED):
+                    raise ctypes.WinError(ctypes.get_last_error())
+            if restore_inheritance:
+                access |= self.WRITE_DAC
+            attributes = self.attributes(ctypes.sizeof(self.attributes), descriptor, False)
+            handle = self.create_file(str(temporary), access, 0, ctypes.byref(attributes),
+                                      self.CREATE_NEW, self.FILE_ATTRIBUTE_NORMAL, None)
+            if handle == wintypes.HANDLE(-1).value:
+                raise ctypes.WinError(ctypes.get_last_error())
+            fd = None
+            stage_info = None
+            try:
+                fd = msvcrt.open_osfhandle(handle, os.O_WRONLY | os.O_BINARY)
+                stage_info = plain_file(os.fstat(fd))
+                if restore_inheritance and self.identity(handle) != security:
+                    flags = self.DACL_SECURITY_INFORMATION
+                    if not protected:
+                        flags |= self.UNPROTECTED_DACL_SECURITY_INFORMATION
+                    error = self.set_security(handle, self.SE_FILE_OBJECT, flags, None, None, dacl, None)
+                    if error:
+                        raise ctypes.WinError(error)
+                    current = self.identity(handle)
+                    if not protected and current != security and current[:2] == security[:2]:
+                        self.restore_stale_inheritance(temporary, stage_info, descriptor)
+                return fd
+            except BaseException:
+                if fd is None:
+                    self.close_handle(handle)
+                else:
+                    os.close(fd)
+                remove_windows_stage(temporary, stage_info)
+                raise
+
+
+def access_identity(_path, stream):
+    if os.name == "nt":
+        return WindowsFileSecurity().identity(msvcrt.get_osfhandle(stream.fileno()))
+    info = os.fstat(stream.fileno())
+    return info.st_uid, info.st_gid
 
 
 def verify_writable_snapshot(path, snapshot, info, security):
-    current, current_info = read_todo(path, for_write=True)
+    current, current_info, current_security = read_todo(path, for_write=True, with_access=True)
+    verify_snapshot(snapshot, info, security, current, current_info, current_security)
+
+
+def verify_snapshot(snapshot, info, security, current, current_info, current_security):
     if (current != snapshot or not os.path.samestat(info, current_info)
-            or info.st_mode != current_info.st_mode or access_identity(path, current_info) != security):
+            or current_info.st_mode != info.st_mode or current_security != security):
         fail("conflict", "TODO changed before commit. Reconcile the current record first.")
 
 
+def remove_windows_stage(temporary, stage_info):
+    try:
+        if stage_info is not None and same_file(temporary, stage_info):
+            temporary.unlink(missing_ok=True)
+    except FileNotFoundError:
+        pass
+
+
 def publish(path, lock, lock_info, snapshot, info, data):
-    security = access_identity(path, info)
-    verify_writable_snapshot(path, snapshot, info, security)
-    fd, filename = tempfile.mkstemp(prefix=".TODO.md.", suffix=".tmp", dir=path.parent)
-    temporary = Path(filename)
+    with open_todo(path, for_write=True) as (source, source_info):
+        security = access_identity(path, source)
+        expected_security = security if os.name == "nt" else (info.st_uid, info.st_gid)
+        verify_snapshot(snapshot, info, expected_security, source.read(), source_info, security)
+        if os.name == "nt":
+            temporary = path.with_name(f".TODO.md.{uuid4().hex}.tmp")
+            fd = WindowsFileSecurity().create_stage(temporary, source, security)
+        else:
+            fd, filename = tempfile.mkstemp(prefix=".TODO.md.", suffix=".tmp", dir=path.parent)
+            temporary = Path(filename)
     published = False
+    stage_info = None
     try:
         with os.fdopen(fd, "wb") as stream:
-            if access_identity(temporary, os.fstat(stream.fileno())) != security:
+            if os.name == "nt":
+                stage_info = os.fstat(stream.fileno())
+                plain_file(stage_info)
+            if access_identity(temporary, stream) != security:
                 fail("unsupported", "Replacement cannot preserve the queue's owner and access metadata.")
             if stream.write(data) != len(data):
                 raise OSError("Short temporary write.")
@@ -266,19 +445,29 @@ def publish(path, lock, lock_info, snapshot, info, data):
         if not same_file(lock, lock_info):
             fail("unsafe_path", "The queue guard was replaced before commit.")
         verify_writable_snapshot(path, snapshot, info, security)
+        if os.name == "nt":
+            staged, staged_info, staged_security = read_todo(temporary, with_access=True)
+            if (not os.path.samestat(stage_info, staged_info) or staged != data
+                    or stat.S_IMODE(staged_info.st_mode) != stat.S_IMODE(info.st_mode)
+                    or staged_security != security):
+                fail("conflict", "Staged replacement changed before commit.")
         try:
             os.replace(temporary, path)
             published = True
             fsync_parent(path)
-            actual, actual_info = read_todo(path)
+            actual, actual_info, actual_security = read_todo(path, with_access=True)
             if (actual != data or stat.S_IMODE(actual_info.st_mode) != stat.S_IMODE(info.st_mode)
-                    or access_identity(path, actual_info) != security):
+                    or actual_security != security
+                    or (os.name == "nt" and not os.path.samestat(stage_info, actual_info))):
                 fail("effect_unconfirmed", "Replacement readback differed. Reconcile the exact local TODO.")
         except (OSError, TransitionError):
             fail("effect_unconfirmed", "Replacement outcome is unconfirmed. Read the exact TODO before any further write.")
     finally:
         if not published:
-            temporary.unlink(missing_ok=True)
+            if os.name != "nt":
+                temporary.unlink(missing_ok=True)
+            else:
+                remove_windows_stage(temporary, stage_info)
 
 
 def transition(root, expected, edit):
@@ -289,7 +478,7 @@ def transition(root, expected, edit):
     plain_file(path.lstat())
     lock = root / LOCK_NAME
     with queue_guard(lock) as lock_info:
-        snapshot, info = read_todo(path)
+        snapshot, info, _ = read_todo(path)
         if digest(snapshot) != expected.lower():
             fail("conflict", "TODO no longer matches the expected whole-file SHA-256.")
         data = modify(snapshot, edit)
