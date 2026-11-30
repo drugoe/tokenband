@@ -4,9 +4,9 @@
 
 Keep project work organised, resumable and independently checked. TokenBand gives AI agents a shared task list, a dedicated chat for each substantial task, and a clear process for reviewing and accepting results.
 
-**[Download ZIP](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.21-skill.zip)** · [Quick start](docs/quickstart.md) · [Example](docs/example.md) · [Русский](README.ru.md)
+**[Download ZIP](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.23-skill.zip)** · [Quick start](docs/quickstart.md) · [Example](docs/example.md) · [Русский](README.ru.md)
 
-**0.6.21** · **Experimental** · [**MIT**](LICENSE)
+**0.6.23** · **Experimental** · [**MIT**](LICENSE)
 
 ## What you get
 
@@ -19,12 +19,10 @@ Simple factual answers and meaning-preserving mechanical corrections stay direct
 
 ## Latest update
 
-- Windows TODO updates preserve the existing owner, group and access rules when the staged replacement can reproduce them. An unsupported security descriptor or an unverifiable update leaves a reported blocker.
-- Managed chats refresh the current start and title rules when beginning or resuming an authorized phase. A returning manager rechecks the current appointment before acting.
-- Ordinary and unmanaged conversations use 💬 on their first eligible turn. Archived managed tasks use ❎, and unarchiving restores the icon for the verified task state.
-- After accepting the assigned task result, the manager records and tracks any authorized external follow-up. Work that needs the external result stays gated. An actual dependency on the manager uses 💤. For tasks, an old ⏳ is recognized during title reconciliation. A manager can still use ⏳ for its own blocking external wait.
+- Tasks closed without success by an authorized final decision use ❎; accepted success remains ✅. Managed-task archive display stays ❎, and ordinary and manager archive display stays ☑️. Archive disposition and task outcome remain separate; temporary Stop, pause, wait and UNKNOWN are not final closure.
+- A verified direct human command to change durable project rules or project/external data in an eligible unbound project chat triggers task intake before the first dependent mutation: establish a unique canonical task entry and its exact acting chat through an authorized writer. Explicit manager-side handoff remains a separate sufficient intake path. Intake grants no new permissions; Stop, UNKNOWN and non-replay rules remain in force.
 
-See the [0.6.21 release notes](docs/releases/0.6.21.md).
+See the [0.6.23 release notes](docs/releases/0.6.23.md).
 
 ## How it fits
 

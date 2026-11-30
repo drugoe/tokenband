@@ -6,12 +6,12 @@
 
 Download the installation archive:
 
-- [tokenband-0.6.21-skill.zip](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.21-skill.zip)
-- SHA-256: `3614559fdf3401870e6b942e531b5064a3240998f9417e76f1f95c0fc955a440`
+- [tokenband-0.6.23-skill.zip](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.23-skill.zip)
+- SHA-256: `7a255efa17852172e69740fe75f1d7e12fec42310b10c393475a44e80ea7f480`
 
-Version **0.6.21**, experimental; revision **20261129.1**. The archive contains 34 entries under `tokenband/`: `SKILL.md`, reference documents, templates and the optional Python worker with its supporting modules. It is an instruction set, not a finished configured environment. Use this checksum only for this exact archive.
+Version **0.6.23**, experimental; revision **20261130.2**. The archive contains 34 entries under `tokenband/`: `SKILL.md`, reference documents, templates and the optional Python worker with its supporting modules. It is an instruction set, not a finished configured environment. Use this checksum only for this exact archive.
 
-**Update note:** This release improves guarded Windows TODO updates and clarifies managed starts, ordinary and archived titles, and manager-owned external follow-up. See the [0.6.21 release notes](releases/0.6.21.md).
+**Update note:** This cumulative update changes the icon for authorized final task closure without success to ❎ and requires canonical task intake before acting on eligible direct commands, while retaining explicit manager-side handoff. See the [0.6.23 release notes](releases/0.6.23.md).
 
 ## 2. Place the skill for your host
 
