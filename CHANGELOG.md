@@ -1,3 +1,27 @@
+# TokenBand 0.6.28 — experimental / экспериментальный выпуск
+
+Cumulative release / Накопленный выпуск · 4 December 2026 / 4 декабря 2026 года · revision / ревизия **20261204.1**.
+
+[Download / Скачать](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.28-skill.zip) · [Release notes / Описание выпуска](docs/releases/0.6.28.md)
+
+SHA-256 `db44d951e5201fbd5eaab2c7c52b636c7e7009e05a4c5b0e17a90aa6d2e3b0ea` · 34 package files / 34 файла пакета.
+
+**English**
+
+- Native Codex routing uses ordinary command availability, without executable-content inspection, executable hash/provenance verification or runtime version/filename pinning. Typed, thread-matched read-state handling keeps read position advisory; integrity controls, permissions, Stop, UNKNOWN and non-replay remain.
+- UI work can route to available design skills by capability within brand/tokens and narrow scope; selection grants no installation, payment or publication permission. The optional common project chat is discussion/proposal-only and grants no execution authority.
+- Each common-origin task and current scope requires explicit human authorization before execution allocation/launch; valid same-scope approval may be reused. The withdrawn, never-public 0.6.26 naming rule remains absent.
+
+TokenBand remains an experimental, MIT-licensed instruction package for AI agents with existing host requirements and proof limits. Verification is bounded to Linux/Codex; it does not establish GUI, Windows or every host/model.
+
+**Русский**
+
+- Нативный маршрут Codex использует обычную доступность команды без инспекции содержимого исполняемого файла, проверки его хеша/происхождения или фиксации версии среды и имени файла. Проверка структуры и типов read-state со сверкой треда сохраняет информационный смысл позиции чтения; контроль целостности, разрешения, Stop, UNKNOWN и запрет повтора сохраняются.
+- Работа над UI может направляться доступным дизайн-скиллам по возможностям, с учётом бренда, токенов и узкого объёма; выбор не даёт разрешений на установку, оплату или публикацию. Необязательный общий чат проекта служит только для обсуждений и предложений и не расширяет полномочия на исполнение.
+- Для каждой задачи из общего чата и её текущего объёма до выделения или запуска исполнения требуется явное разрешение человека; действующее разрешение того же объёма можно использовать повторно. Отозванное правило имён из никогда не публиковавшегося 0.6.26 отсутствует.
+
+TokenBand остаётся экспериментальным пакетом инструкций для ИИ-агентов под лицензией MIT; прежние требования к среде и границы проверок сохраняются. Проверки ограничены Linux/Codex и не подтверждают GUI, Windows или все среды и модели.
+
 # TokenBand 0.6.23 — experimental
 
 Cumulative release / Накопленный выпуск · 30 November / ноября 2026 · revision / ревизия **20261130.2**.

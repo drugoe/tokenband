@@ -23,7 +23,6 @@ from pathlib import Path
 import queue
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
@@ -48,7 +47,7 @@ _INVALID_OPTIONAL_NUMBER = object()
 TEXT_INACTIVITY_TIMEOUT = 300
 ANCHORS = {"workflow_home", "skill", "config", "home"}
 RUNTIME_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\Z")
-NATIVE_MANIFEST_PIN = "f8a280713a71ccdf4dc8e3373987a6b01a77d9e99c11c2ac92ce6ad38c260bf9"
+NATIVE_MANIFEST_PIN = "32ff12234de7a7a85f2368dfa136fdc26db5da96c580243764e61e221cf5cb5d"
 
 
 def native_module():
@@ -231,7 +230,7 @@ def bounded_key_hash(path):
 
 def digest_pin(value):
     if not isinstance(value, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", value):
-        fail("invalid_pin", "Runtime SHA256 must be a 64-character hexadecimal digest.")
+        fail("invalid_pin", "Artifact SHA256 must be a 64-character hexadecimal digest.")
 
 
 def validate_path_reference(value, *, purpose="path", ordinary_only=False):
@@ -251,7 +250,7 @@ def validate_path_reference(value, *, purpose="path", ordinary_only=False):
     if value.startswith("@runtime:"):
         name = value[len("@runtime:"):]
         if purpose != "native" or ordinary_only or not RUNTIME_ID_RE.fullmatch(name):
-            fail("invalid_path_reference", "Declared runtime reference is valid only in a pinned native executable field.")
+            fail("invalid_path_reference", "Declared runtime reference is valid only in a native command field.")
         return "runtime"
     anchor, *segments = value[1:].split("/")
     if anchor not in ANCHORS:
@@ -308,7 +307,7 @@ class PathContext:
         kind = validate_path_reference(value, purpose=purpose)
         value = str(value)
         if kind == "runtime":
-            fail("runtime_pin_required", "Runtime discovery requires its native consumer's reviewed pin and protection context.")
+            fail("runtime_pin_required", "Runtime discovery requires its native consumer and protection context.")
         if kind == "absolute":
             raw = lexical_path(value, "Legacy configured path")
             return raw, absolute_path(raw, "Legacy configured path")
@@ -316,7 +315,7 @@ class PathContext:
             if not self.python or sys.version_info < (3, 10):
                 fail("missing_python", "Current supported Python interpreter is unavailable.")
             raw = lexical_path(self.python, "Current Python")
-            return raw, native_executable(raw)
+            return raw, absolute_path(raw, "Current Python", must_exist=True)
         anchor, *segments = value[1:].split("/")
         if self.anchors[anchor] is None:
             fail("missing_home", "Requested home anchor is unavailable; configure the real host prerequisite.")
@@ -347,7 +346,8 @@ class ResolvedConfig(dict):
         if validate_path_reference(reference, purpose=purpose) == "runtime":
             return  # Optional native integration discovery is deferred until used.
         raw, canonical = self.path_context.resolve_pair(reference, purpose=purpose)
-        self.path_records.append((str(reference), purpose, raw, canonical))
+        if purpose not in {"native", "interpreter"}:
+            self.path_records.append((str(reference), purpose, raw, canonical))
         if not str(reference).startswith("@"):
             self.legacy_absolute_paths.append(label)
         obj[field] = str(canonical)
@@ -365,34 +365,25 @@ def verify_config_paths(cfg, *, roots=()):
             protect_path(canonical, roots)
 
 
-def native_executable(path):
-    path = absolute_path(path, "Native runtime", must_exist=True)
-    if not path.is_file() or path.suffix.lower() in {".cmd", ".bat", ".ps1", ".py", ".sh"}:
-        fail("invalid_runtime", "Runtime must be a regular native host image; script/shim execution is forbidden.")
-    try:
-        with path.open("rb") as stream:
-            header = stream.read(64)
-            if host_platform() == "windows":
-                if len(header) != 64 or header[:2] != b"MZ":
-                    fail("invalid_runtime", "Native Windows runtime must be a PE image.")
-                offset = struct.unpack_from("<I", header, 60)[0]
-                if not 64 <= offset <= 1024 * 1024:
-                    fail("invalid_runtime", "Invalid bounded native PE header.")
-                stream.seek(offset)
-                if stream.read(4) != b"PE\0\0":
-                    fail("invalid_runtime", "Native Windows runtime must be a PE image.")
-            elif (len(header) < 52 or header[:4] != b"\x7fELF" or header[4] not in (1, 2)
-                  or header[5] not in (1, 2) or header[6] != 1
-                  or int.from_bytes(header[16:18], "little" if header[5] == 1 else "big") not in (2, 3)
-                  or not os.access(path, os.X_OK)):
-                fail("invalid_runtime", "Native Linux runtime must be an executable ELF image.")
-    except OSError:
-        fail("missing_runtime", "Native runtime is unavailable; no raw filesystem error is logged.")
+def available_command(path):
+    """Ordinary command availability only; never inspect program contents.
+
+    Scripts, shims and symlinks are valid host
+    commands; the operating system and actual protocol report execution errors.
+    """
+    path = absolute_path(path, "Native command", must_exist=True)
+    if not path.is_file() or (host_platform() != "windows" and not os.access(path, os.X_OK)):
+        fail("missing_runtime", "Configured native command is unavailable.")
     return path
 
 
-def discover_runtime(cfg, reference, expected_hash, *, roots=()):
-    digest_pin(expected_hash)
+def native_executable(path):
+    """Legacy public helper; ordinary availability, without content inspection."""
+    return available_command(path)
+
+
+def discover_runtime(cfg, reference, expected_hash=None, *, roots=()):
+    """Select an available command; expected_hash is ignored legacy metadata."""
     runtime = cfg["runtimes"][reference[len("@runtime:"):]]
     context = cfg.path_context
     seen, inspected = set(), 0
@@ -407,9 +398,8 @@ def discover_runtime(cfg, reference, expected_hash, *, roots=()):
         seen.add(canonical)
         try:
             if roots:
-                protect_path(raw, roots)
-            native_executable(canonical)
-            if file_hash(canonical) != expected_hash.lower():
+                protect_command_path(raw, roots)
+            if not canonical.is_file() or (host_platform() != "windows" and not os.access(canonical, os.X_OK)):
                 return None
         except WorkflowError:
             return None
@@ -419,7 +409,6 @@ def discover_runtime(cfg, reference, expected_hash, *, roots=()):
         raw, canonical = context.resolve_pair(candidate)
         result = consider(raw, canonical)
         if result:
-            cfg.path_records.append((candidate, "path", raw, canonical))
             return result
     directories = os.environ.get("PATH", "").split(os.pathsep)
     if len(directories) > 128:
@@ -430,7 +419,7 @@ def discover_runtime(cfg, reference, expected_hash, *, roots=()):
         raw_directory = lexical_path(directory, "Installed runtime directory")
         try:
             if roots:
-                protect_path(raw_directory, roots)
+                protect_command_path(raw_directory, roots)
         except WorkflowError:
             continue
         for command in runtime["commands"]:
@@ -441,9 +430,8 @@ def discover_runtime(cfg, reference, expected_hash, *, roots=()):
             if found:
                 result = consider(lexical_path(found, "Discovered runtime"), absolute_path(found, "Discovered runtime"))
                 if result:
-                    cfg.path_records.append((str(result[0]), "path", result[0], result[1]))
                     return result
-    fail("missing_native_runtime", "No configured protected native candidate matches the reviewed pin; install/seed that prerequisite, never a shim.")
+    fail("missing_runtime", "No configured command is available in the selected candidates or current PATH.")
 
 
 def validate_config(cfg):
@@ -544,11 +532,10 @@ def validate_config(cfg):
         fail("invalid_external_pool", "main_external must be included in external_order.")
     server = cfg["app_server"]
     if server is not None:
-        object_keys(server, {"executable", "sha256"}, "app_server")
+        object_keys(server, {"executable"}, "app_server", {"sha256", "version", "runtime_sha256", "native_helpers", "effective_native_executables", "probe_interpreter", "native_auth_dependencies"})
         kind = validate_path_reference(server["executable"], purpose="native")
         if kind == "runtime" and server["executable"][len("@runtime:"):] not in cfg.get("runtimes", {}):
             fail("missing_runtime_reference", "Native executable refers to an undeclared runtime.")
-        digest_pin(server["sha256"])
     if "drivers" in cfg or any("chat" in value for value in cfg["models"].values()):
         native_module().validate_driver_config(cfg)
     return cfg
@@ -569,8 +556,6 @@ def load_config(path, *, context=None):
     for connection in result.get("connections", {}).values():
         if "api_key_file" in connection:
             result.resolve_field(connection, "api_key_file", "path", "credential reference")
-    if result["app_server"] is not None:
-        result.resolve_field(result["app_server"], "executable", "native", "native runtime")
     return result
 
 
@@ -781,7 +766,7 @@ def init_config(path):
 def runtime_available(adapter):
     if adapter["platform"] != host_platform():
         fail("host_mismatch", "Configured adapter targets another host platform.")
-    interpreter = native_executable(adapter["interpreter"])
+    interpreter = available_command(adapter["interpreter"])
     script = absolute_path(adapter["script"], "Adapter script", must_exist=True)
     if not interpreter.is_file() or not script.is_file() or script.suffix.lower() != ".py":
         fail("invalid_runtime", "Configure a local Python interpreter and reviewed Python adapter script.")
@@ -793,27 +778,24 @@ def runtime_available(adapter):
 def server_executable(cfg, workdir=None, *, protection_roots=()):
     server = cfg["app_server"]
     if server is None:
-        fail("missing_app_server", "Configure a reviewed pinned native executable for metadata; no chat was created.")
+        fail("missing_app_server", "Configure an available native command for metadata; no chat was created.")
     roots = [absolute_path(root, "Runtime protection root") for root in protection_roots]
     roots.append(absolute_path(workdir if workdir is not None else Path.cwd(), "Working root"))
     verify_config_paths(cfg)
     reference = server["executable"]
-    if isinstance(cfg, ResolvedConfig) and "app_server" in cfg.native_records:
-        raw, executable = cfg.native_records["app_server"]
-        if absolute_path(raw, "Selected native runtime") != executable:
-            fail("snapshot_changed", "Selected native runtime alias changed; no rediscovery is permitted.")
-    elif str(reference).startswith("@runtime:"):
+    if str(reference).startswith("@runtime:"):
         if not isinstance(cfg, ResolvedConfig):
             fail("missing_path_context", "Runtime references require a loaded immutable path context.")
-        raw, executable = discover_runtime(cfg, reference, server["sha256"], roots=roots)
-        cfg.native_records["app_server"] = (raw, executable)
+        raw, executable = discover_runtime(cfg, reference, roots=roots)
+    elif isinstance(cfg, ResolvedConfig):
+        # Resolve ordinary anchors for this operation without recording a
+        # program-path identity/freshness pin in the loaded configuration.
+        raw, executable = cfg.path_context.resolve_pair(reference, purpose="native")
     else:
         raw = lexical_path(reference, "Native executable")
         executable = absolute_path(raw, "Native executable", must_exist=True)
-    protect_path(raw, roots)
-    native_executable(executable)
-    if file_hash(executable) != server["sha256"].lower():
-        fail("pin_mismatch", "Native executable SHA256 differs from its reviewed configuration.")
+    protect_command_path(raw, roots)
+    available_command(executable)
     return executable
 
 
@@ -1136,6 +1118,18 @@ def protection_context(path, root):
         fail("snapshot_changed", "Parent envelope changed while loading.")
     protect_path(source, roots)
     return source, digest, roots
+
+
+def protect_command_path(path, roots):
+    """Ordinary per-operation command canonicalization, without identity sealing.
+
+    Schema2 has full filesystem access; program aliases are permitted. Schema1
+    retains its external-to-writable-roots protection. Control paths continue to
+    use protect_path and its stronger integrity-only alias restrictions.
+    """
+    if isinstance(roots, ProtectionRoots) and roots.integrity_only:
+        return absolute_path(path, "Native command")
+    return protect_path(path, roots)
 
 
 def protect_path(path, roots):

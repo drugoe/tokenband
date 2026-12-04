@@ -63,7 +63,7 @@ owners and unknown operations are reconciled. Effective config selectors may be
 null/omitted on the reviewed runtime; contradictory returned selectors fail closed.
 Unselected user profile declarations may remain. Builtin catalog admission and
 metadata do not qualify file tools; returned active permission identity, actual
-approval and roots remain checked. Profile references, context and source/runtime
+approval and roots remain checked. Profile references, context and source/control
 bytes bind every probe, linkage and same-chat proof; old alias proofs do not admit
 this representation. Readiness authorizes only a harmless answer;
 observed initializer tool activity stops dispatch while retaining its acknowledged
@@ -86,29 +86,39 @@ native builtin bridge's supported network mapping.
 
 ## Establish the selected host boundary
 
-Pin the selected executable, protocol, platform, native home, effective executable
-copies and each helper actually used. Record independent release/build and handler
-source correspondence for shell and native patch families. A version string,
-profile declaration, publisher signature alone, tools:true or marker chat is not
-file-tool qualification. Keep unqualified integrations disabled.
+Bind the logical command/reference, implemented protocol, platform, native home
+and actual provider/control context. Use the ordinarily available command without
+executable content/header/hash/provenance checks, fixed physical release paths,
+version gates or retained copies. `codex-app-server` is the protocol name;
+`codex-0.160` is only a readable legacy alias. Report actual protocol errors without
+relabeling versions or silently reducing permissions. A version string, profile
+declaration, tools:true or marker chat is not file-tool qualification. Keep
+unqualified integrations disabled.
 
-`effective_native_executables` contains {path,sha256} per role. All phases determine
-helper requirements: schema 1 on Windows uses main, runner and setup and needs the
-actual elevated-sandbox readiness check. Schema 2 full access uses no Windows
-sandbox in any phase, requires main plus the bound probe interpreter, and neither
-requires runner/setup nor invokes sandbox readiness. Linux uses main plus the
-probe interpreter. Genuine runtime/protocol and kernel-cleanup limits still apply;
-software tests on another OS do not establish Windows support. Never install or
-elevate an unused sandbox. Native auth dependencies remain pinned without exposing
-credentials. Only the reviewed runtime version is admitted; new versions need real
-compatibility evidence, not edited version literals.
+Executable sha256/version/runtime_sha256, native_helpers,
+effective_native_executables, probe_interpreter and native_auth_dependencies are
+optional ignored legacy metadata throughout new config, qualification, diagnostic
+release and Claude evidence schemas. Absent or stale values are not eligibility
+conditions and are never digest-validated or compared. Source/config/auth/settings,
+review and receipt references retain their mandatory seals. Native helper programs
+and auth key-reader programs, including external Python helpers, are not frozen or
+hashed; their native registration and credential-reference behavior remain intact.
+
+Windows schema1 still requires the actual elevated-sandbox readiness check;
+schema2 full access invokes no unused sandbox. Genuine protocol, OS and kernel
+cleanup limits remain; tests on another OS establish no Windows support. The
+persistent scope excludes resolved executable filenames/versions and PATH/PATHEXT.
+Each new eligible operation freezes its current environment; after terminal cleanup
+the exact chat can continue through another available command target. UNKNOWN/live
+operations never gain a new owner or replay. Incompatible historical control/session
+bindings require explicit reconciliation; frozen JSON/receipts are not migrated.
 
 ## Local probe and versioned recipes
 
 `native-probe --workdir ... --parent-context ...` calls no model. The paired optional
 `--linkage-file` and `--linkage-sha256` produce complete prerequisite evidence for
 the exact final binding. A diagnostic receipt cannot replace that evidence.
-Configuration, profiles, effective executable pins and owned cleanup are checked.
+Configuration, profiles, source/control seals and owned cleanup are checked; executable fingerprints are not.
 
 Schema 1 retains two exact noncredential fixtures, positive reads and explicit
 PermissionError sentinels under both profiles. On Windows its sandbox must already
@@ -220,7 +230,7 @@ separate observations. Unknown ACKs remain unknown and are never replayed.
 
 References are {path,sha256}, using configuration anchors. All files are frozen
 and rechecked before effects. Linkage contains schema, kind=native-tool-linkage,
-author, exact binding, release={identity,runtime_sha256,native_helpers,source} and
+author, exact binding, release={identity,source} (executable legacy metadata may be present but is ignored) and
 inventory. Source and handler_source reference bounded JSON evidence records.
 Inventory entries contain family, item_type, boundary, profiles_sha256,
 handler_source and cases. Schema 1 retains

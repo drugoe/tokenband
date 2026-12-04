@@ -25,7 +25,8 @@ with a symlink, move live state or inherit old exact native qualification.
 
  The skill root comes from worker.py's location;
 the task root is the explicit working folder. Preserve both lexical and physical
-path identities for every permission check and frozen invocation.
+path identities for control-artifact permission checks and frozen controls. Native
+command resolution is operation-local and never a persistent identity/freshness pin.
 
 Use anchored string references in settings:
 
@@ -36,7 +37,7 @@ Use anchored string references in settings:
 | @skill/relative/path | File bundled with this skill |
 | @home/relative/path | User-specific installed resource |
 | @python | Current supported native Python interpreter, interpreter field only |
-| @runtime:ID | Configured pinned native runtime, native consumer field only |
+| @runtime:ID | Configured logical native command selector, native consumer field only |
 
 Suffixes use forward slashes. Reject traversal, empty segments,
 drive/UNC/alternate-stream syntax and invalid host names. Never evaluate or expand
@@ -47,15 +48,33 @@ ancestors. Changing an anchor or resolved identity after selection blocks launch
 Legacy absolute user settings remain readable; new setup uses portable references.
 
 Runtime IDs and candidate/command lists belong to user configuration. Search
-configured candidates first, then qualified PATH directories. Inspect native
-PE/ELF files without executing them during discovery. Verify the reviewed SHA256
-and protected location; never adopt new bytes merely because their filename or
-reported version looks newer. Wrappers, scripts, aliases and unknown executables
-remain unqualified. Discovery does not install runtimes or grant provider access.
+configured candidates first, then bounded absolute directories in the current
+PATH using ordinary command availability checks. Scripts, shims and symlinks are
+valid commands. Do not read program contents or headers, calculate executable
+hashes, inspect executable provenance (including /proc/*/exe), compare release
+versions, or require a retained per-version copy. Missing commands fail before
+model inference; actual program/protocol errors are handled by the normal driver.
+
+Minimal per-operation path canonicalization and containment are allowed, without
+creating runtime path_records or persistent freshness/identity guards. The stored
+binding contains the logical command/reference and actual controls, not the
+resolved program filename/release path, executable metadata or PATH/PATHEXT.
+Supported explicit absolute or anchored program filenames remain operation inputs.
+Their persistent driver/runtime representation uses only `@command:codex` or
+`@command:claude-code`; declared `@runtime:ID` remains a logical selector. Thus an
+explicit filename A can become B between completed operations in the same exact
+chat. Diagnostic comparison projects only known program runtime path metadata;
+source/native-home/native-config lexical/canonical paths remain exact.
+After a completed operation the same exact acknowledged chat may continue through
+a different available PATH route or symlink target. The current operation still
+freezes its actual environment. Accepted/live/UNKNOWN work retains its original
+owner and never replays or acquires a replacement transport. Source/config/control
+path_records, alias checks and artifact seals remain in force. Discovery installs
+nothing and grants no provider access.
 
 Structural validation can succeed on another OS. doctor checks connection
 references, external adapters and optional legacy metadata configuration only;
-native-driver paths/pins/readiness require the [setup checklist](setup.md) and
+native-driver command availability/control readiness require the [setup checklist](setup.md) and
 the selected driver's fail-closed preflight. No doctor result qualifies a host. Keep credentials,
 control evidence and receipts outside all real task writable/temporary roots.
 An unavailable home anchor is a setup prerequisite when that anchor is needed.

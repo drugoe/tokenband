@@ -87,7 +87,7 @@ class OwnedStdio:
         self.spec, self.receipt = self.control / "launch.json", self.control / "cleanup.json"
         w.atomic_json(self.spec, {"argv": argv, "cwd": str(cwd), "receipt": str(self.receipt), "nonce": self.nonce})
         self.closed, self.reader = False, None
-        self.process = subprocess.Popen([sys.executable, "-I", str(Path(__file__).with_name("native_owned.py")), str(self.spec)],
+        self.process = subprocess.Popen([sys.executable, "-I", "-B", str(Path(__file__).with_name("native_owned.py")), str(self.spec)],
                                         cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL, shell=False,
                                         env=environment,
@@ -214,9 +214,11 @@ class UnixWebSocket:
         self.socket.settimeout(60)
         self.socket.connect(str(path))
         pid, uid, _ = struct.unpack("3i", self.socket.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
-        if uid != os.getuid() or expected_hash is None or w.file_hash(w.native_executable(os.readlink(f"/proc/{pid}/exe"))) != expected_hash.lower():
+        # Runtime executable bytes and pins are deliberately not inspected.
+        # expected_hash remains an ignored legacy argument for caller compatibility.
+        if uid != os.getuid():
             self.socket.close()
-            w.fail("daemon_identity_unknown", "Connected daemon peer is not the pinned native runtime/current user.")
+            w.fail("daemon_identity_unknown", "Connected daemon peer is not the current user.")
         key = base64.b64encode(os.urandom(16)).decode("ascii")
         self.socket.sendall(("GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + key + "\r\n\r\n").encode("ascii"))
         self.buffer = bytearray()

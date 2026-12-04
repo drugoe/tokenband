@@ -1,4 +1,4 @@
-"""Reviewed-shape Codex 0.160 native persistent lifecycle, stdlib only."""
+"""Codex app-server native persistent lifecycle, stdlib only."""
 from __future__ import annotations
 import json
 import os
@@ -17,7 +17,8 @@ DISABLED = {"hooks", "plugins", "apps", "browser_use", "browser_use_external", "
             "multi_agent_v2", "request_permissions_tool", "code_mode"}
 TOOL_ENV = {"PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "USERPROFILE", "HOMEDRIVE",
             "HOMEPATH", "COMSPEC", "PSMODULEPATH", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "HOME", "LANG", "LC_ALL"}
-# Bounded closed vocabulary of pre-allocation reasons recorded for an auto -> owned choice.
+# Bounded receipt vocabulary, including historical version/missing-runtime reasons.
+# Current discovery does not inspect program identity or gate on versions.
 SHARED_BLOCK_REASONS = frozenset({
     "shared_daemon_discovery_unavailable", "shared_daemon_unqualified", "shared_daemon_version_mismatch",
     "shared_daemon_not_running", "shared_daemon_advertisement_incomplete", "shared_daemon_runtime_missing"})
@@ -327,13 +328,10 @@ class CodexDriver:
         # socketPath is a different fact from a present one.
         if "socketPath" in value and not self._bounded_absolute_path(socket_path, 4096):
             w.fail("daemon_identity_unknown", "Daemon socket path is malformed; no transport fallback after ambiguity.")
-        # Qualified versioned discovery shape is part of the pinned protocol evidence.
+        # Legacy schema1 keeps its shared-route behavior evidence; schema2 is ordinary.
         expected = self.qualification.get("checks", {}).get("shared_daemon")
         if self.context.get("schema") != 2 and not expected:
             self.shared_block_reason = "shared_daemon_unqualified"
-            return
-        if value.get("cliVersion") != self.spec["version"] or value.get("appServerVersion") != self.spec["version"]:
-            self.shared_block_reason = "shared_daemon_version_mismatch"
             return
         if value.get("status") != "running":
             self.shared_block_reason = "shared_daemon_not_running"
@@ -342,23 +340,7 @@ class CodexDriver:
             # Known pre-allocation incompatibility: the shared route is simply unselectable.
             self.shared_block_reason = "shared_daemon_advertisement_incomplete"
             return
-        try:
-            # Only a specifically proven missing file is a known incompatibility; the
-            # broad worker missing_path also wraps permission/loop errors and must not
-            # be treated as proof of absence.
-            resolved = Path(advertised).resolve(strict=True)
-        except FileNotFoundError:
-            self.shared_block_reason = "shared_daemon_runtime_missing"
-            return
-        except (OSError, RuntimeError):
-            w.fail("daemon_identity_unknown", "Advertised native runtime path could not be resolved.")
-        try:
-            image = w.native_executable(resolved)
-            digest = w.file_hash(image)
-        except w.WorkflowError:
-            w.fail("daemon_identity_unknown", "Shared daemon runtime bytes not independently established.")
-        if digest != self.spec["sha256"].lower():
-            w.fail("daemon_identity_unknown", "Shared daemon runtime bytes not independently established.")
+        # Advertisement is bounded metadata, never executable provenance.
         self.shared_socket = socket_path
         if not isinstance(self.shared_socket, str) or not Path(self.shared_socket).is_absolute():
             w.fail("daemon_identity_unknown", "Daemon socket path unavailable.")
@@ -382,7 +364,7 @@ class CodexDriver:
         journal.update(cleanup=None, owner_cleanup="unknown",
                        execution_lifetime="daemon" if self.chosen == "shared-unix" else "foreground")
         if self.chosen == "shared-unix":
-            transport = UnixWebSocket(self.shared_socket, expected_hash=self.spec["sha256"])
+            transport = UnixWebSocket(self.shared_socket, expected_hash=self.spec.get("sha256"))
         else:
             argv = [self.spec["_runtime"], "app-server", "--stdio", "--strict-config"]
             for key, value in self.overrides.items():
@@ -611,7 +593,7 @@ class CodexDriver:
         return True
 
     def _thread_event(self, method, value, journal):
-        if method not in {"thread/started", "thread/name/updated", "thread/settings/updated", "thread/status/changed", "thread/tokenUsage/updated", "warning", "thread/goal/cleared"}:
+        if method not in {"thread/started", "thread/name/updated", "thread/settings/updated", "thread/status/changed", "thread/tokenUsage/updated", "thread/readState/changed", "warning", "thread/goal/cleared"}:
             return False
         thread = value.get("thread") if method == "thread/started" else None
         if method == "thread/started" and not isinstance(thread, dict):
@@ -619,7 +601,31 @@ class CodexDriver:
         thread_id = thread.get("id") if isinstance(thread, dict) else value.get("threadId")
         if thread_id != journal.state["thread_id"]:
             w.fail("foreign_native_event", "Thread lifecycle notification belongs to another native thread.")
-        if method == "warning":
+        if method == "thread/readState/changed":
+            # Current protocol: advisory thread read position, not turn progress,
+            # a terminal acknowledgement or an ownership/persistence proof.
+            state = value.get("readState")
+            message = "Native thread read-state notification is malformed; contents suppressed."
+            if (set(value) != {"threadId", "readState"} or not isinstance(state, dict)
+                    or "revision" not in state or set(state) - {"revision", "firstUnread"}
+                    or not isinstance(state["revision"], str)):
+                w.fail("invalid_native_event", message)
+            position = state.get("firstUnread")
+            if position is not None:
+                if not isinstance(position, dict):
+                    w.fail("invalid_native_event", message)
+                kind = position.get("type")
+                if kind == "threadStart":
+                    valid = set(position) == {"type"}
+                elif kind == "turn":
+                    # This may name a prior completed unread result. It is not
+                    # the current-turn correlation field for turn-bound events.
+                    valid = set(position) == {"type", "turnId"} and isinstance(position["turnId"], str)
+                else:
+                    valid = False
+                if not valid:
+                    w.fail("invalid_native_event", message)
+        elif method == "warning":
             if set(value) != {"threadId", "message"} or not isinstance(value.get("message"), str):
                 w.fail("invalid_native_event", "Native thread warning shape is malformed; contents suppressed.")
         elif method == "thread/goal/cleared":
@@ -768,7 +774,7 @@ class CodexDriver:
             elif method == "autoApprovalReview/strictReviewRequired":
                 w.fail("native_host_review_required", "Actual native approval route requires its supported host review; no approval answer fabricated.")
             elif method != "thread/status/changed":
-                self._reject_event(journal, "unknown_native_event", "Native event shape is outside the qualified versioned protocol.", method, value, turn_id)
+                self._reject_event(journal, "unknown_native_event", "Native event shape is outside the supported protocol.", method, value, turn_id)
 
     def read_turn_items(self, rpc, thread_id, turn_id):
         """Exhaust one exact acknowledged turn, read-only, with bounded pages.

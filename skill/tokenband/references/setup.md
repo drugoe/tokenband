@@ -13,7 +13,7 @@ Reuse trusted configuration. Only when missing and setup is authorized, `python
 worker.py init` creates an empty template in `WORKFLOW_HOME`, otherwise
 `Path.home() / '.tokenband'`; no private paths/model assignments ship in it.
 Use the [portable setup chain](#portable-setup-chain), [modes](#modes-and-model-pool)
-and [paths](paths.md) for role choices, anchored references and pinned runtime discovery.
+and [paths](paths.md) for role choices, anchored references and ordinary command discovery.
 
 The orchestrator resolves from trusted current settings: primary provider family, ordinary orchestrator, top primary, reserve primary, main external executor, eligible external alternatives, exact model/effort, supported transport and mode. Infer only known capabilities; catalogs do not prove access. Follow the conversation-based setup rules in [Setup in the conversation](#setup-in-the-conversation) instead of requiring a menu, wizard or questionnaire. Resolve the human's language from conversation or an explicit preference; all workflow communication follows that resolved language per [communication](communication.md). Set human_language to "auto" to follow the conversation's detected human language, or to an explicit human language code (for example a BCP-47 tag such as "en", "ru", "zh-Hans", "ar" or "pt-BR"); an explicit human preference wins over detection, and no language is privileged. Human-facing text (including mode labels) is shown in the human's language; internal instructions, briefs, handoffs and reports use the same resolved language per [communication](communication.md). The optional legacy internal_language field remains accepted for configuration compatibility and does not impose a workflow language; omit it in new configurations.
 
@@ -95,14 +95,15 @@ Follow this chain once per selected provider/route. Reuse each resolved input:
    `api_key_env` variable NAME or protected `api_key_file` anchored reference,
    such as `@workflow_home/credentials/demo-token`. Use [path anchors](paths.md),
    never values in chat/examples/argv/logs. Native routes use the host's own
-   protected auth mechanism and any pinned auth dependencies; text credentials
+   protected auth mechanism and credential references; text credentials
    are not injected into native processes. There is no second credential registry.
 3. **Native runtime binding, when selected.** Resolve `runtimes.<ID>.candidates`
    and `.commands` through protected current settings, bind the driver's
-   `runtime: "@runtime:ID"`, reviewed executable `sha256`, actual compatible
-   `version`/`protocol`, connection and native home. Inspect bytes without
-   executing discovery candidates; a package installer does not upgrade a runtime
-   or accept a newer pin. For Codex the resolved `native_home` must match the
+   `runtime: "@runtime:ID"`, implemented `protocol`, connection and native home.
+   Use `candidates: []` / `commands: ["codex"]` for ordinary Codex PATH selection.
+   Do not inspect/hash program contents, pin a release path/version, or require a
+   retained copy. Scripts/shims/symlinks are permitted. Executable legacy metadata
+   is optional and ignored; actual execution/protocol errors remain failures. For Codex the resolved `native_home` must match the
    actual inherited `CODEX_HOME` in both lexical and physical identity, or the
    driver blocks with `native_home_mismatch`. A separately selected home needs
    that same process-scoped `CODEX_HOME`; it does not select `WORKFLOW_HOME`.
@@ -124,8 +125,8 @@ Follow this chain once per selected provider/route. Reuse each resolved input:
 | Selected route | Task-local binding and boundary |
 | --- | --- |
 | Built-in text | `models.demo-text`: trusted provider/model/effort, `transport: "text-api"`, `adapter: null`, applicable `requires_consent`, no `chat` key. `connections.<provider>`: HTTPS `base_url`, `native_provider`, exactly one credential reference, explicit `protocol: "responses"` for the new Responses route or `"openai-chat"` for legacy Chat Completions. Omitted protocol remains legacy; do not auto-promote. See [worker transport](worker.md#built-in-text-protocols). |
-| Codex native | `transport: "native-chat"`, `adapter: null`, `chat: {"driver": "demo-codex", "native_provider": "demo-native"}` with the ACTUAL selected native ID. `drivers.demo-codex` supplies the reviewed runtime binding above, `kind: "codex"`, separate `native_base_url`/`native_wire_api` pins and actual integration/auth/executable dependencies. The implemented binding currently accepts `version: "0.160.0"` / `protocol: "codex-0.160"`, native wire `"responses"`, and `connection: "auto"`, `"shared-unix"` or `"owned-stdio"`; a version label alone proves no compatibility. See [Codex](host-codex.md). |
-| Claude native | The same native profile shape selects a reviewed `kind: "claude-code"` driver, compatible pinned runtime, `protocol: "claude-restricted-print"`, `connection: "owned-stdio"` and protected `settings`/`settings_sha256`. This implemented route is persistent restricted-print text, without file/shell tools, live steering or background survival. Its evidence rules remain in [Claude](host-claude.md); Codex evidence does not qualify it. |
+| Codex native | `transport: "native-chat"`, `adapter: null`, `chat: {"driver": "demo-codex", "native_provider": "demo-native"}` with the ACTUAL selected native ID. `drivers.demo-codex` supplies the reviewed runtime binding above, `kind: "codex"`, separate `native_base_url`/`native_wire_api` pins and actual integration/auth controls. The implemented binding accepts `protocol: "codex-app-server"` (legacy `codex-0.160` is a readable alias with no version gate), native wire `"responses"`, and `connection: "auto"`, `"shared-unix"` or `"owned-stdio"`; a version label alone proves no compatibility. See [Codex](host-codex.md). |
+| Claude native | The same native profile shape selects a reviewed `kind: "claude-code"` driver, available command with actual protocol compatibility, `protocol: "claude-restricted-print"`, `connection: "owned-stdio"` and protected `settings`/`settings_sha256`. This implemented route is persistent restricted-print text, without file/shell tools, live steering or background survival. Its evidence rules remain in [Claude](host-claude.md); Codex evidence does not qualify it. |
 | Separate corrected companion | Select only its reviewed external adapter/config pair and separately delivered inventory under [Step recovery](step-recovery.md#selecting-the-installed-correction). It is an optional alternative mechanism, not a dependency of built-in Responses or a native driver. |
 
 For Kimi Code, see [skill discovery and the native boundary](host-kimi.md).
@@ -163,9 +164,9 @@ replace the pinned host setup or justify comparing whole auth dictionaries.
 If the selected host's full model entry needs `code_mode_only` changed to `direct`,
 prepare the protected host-local catalog under the [optional catalog contract](host-codex.md#optional-pinned-model-catalog).
 Use a reviewed bundle implementing that field; unchanged 0.5.7 rejects it.
-Linux and Windows each need their own runtime/full-entry provenance, native home,
-credential/helper references and filesystem protection/cleanup evidence; do not
-copy another host's paths or hashes. Preserve actual inherited controls (including
+Linux and Windows each need their own actual command/protocol behavior, full model
+entry source identity, native home, credential references and protection/cleanup
+evidence; do not copy another host's private paths or control hashes. Preserve actual inherited controls (including
 never/user/full access/network when those are the real parent settings).
 TEXT success, native persistence, actual FILE use and GUI visibility are separate
 observations. This recipe supplies no Desktop registration, serving attestation,
@@ -183,17 +184,18 @@ Setup changes no global provider/default model, active chat model or running age
 ## Selected native session setup
 
 For persistent chats resolve the session host/driver separately from primary
-family: connection, pinned runtime, supported model/tool protocol, actual
+family: connection, available command, supported model/tool protocol, actual
 permission context, persistence and exact-session continuation. Ask only for
 missing choices. Tool work needs a compatible implemented binding under actual controls; persistent text-only work
 cannot edit/run tests. Read the selected [host guidance](chats.md). Runtime
-installation or pin upgrade is a separate scoped action, never automatic doctor repair.
+installation is a separate scoped action, never automatic doctor repair.
 
 For Codex inspect integration names/enabled flags and populate disabled_mcp_servers
 for worker launches; preserve globals/other sessions. Missing or newly enabled
 integrations need setup reconciliation, not weaker checking. Before native tools,
 [ordinary execution](qualification.md#ordinary-codex-schema2-execution) checks
-effective executable copies, auth dependencies, final profiles and current controls.
+logical command availability, native auth registration, final profiles, current
+controls and source/config seals, without program content/hash checks.
 Ordinary Codex schema2 does not require historical diagnostic receipts; schema1
 and Claude retain their evidence rules. Mocks/version strings prove no file result.
 
@@ -207,7 +209,7 @@ not an ordinary schema2 prerequisite. Report concrete remaining access,
 protocol or quota limits and continue disjoint authorized work. No repair service,
 new driver or extra global grants are introduced.
 
-Bind the actual command path as well as the model name. For an existing bundled
+Bind the logical command/reference and actual control context as well as the model name. For an existing bundled
 Codex native-chat route, the TASK-local model uses `transport: "native-chat"`,
 `adapter: null` and its reviewed `chat.driver` binding; native commands resolve
 that sealed driver. Ordinary Codex schema2 uses `sprint-create` then exact-chat
@@ -218,8 +220,8 @@ task execution unit: `sprint-create`/`sprint-send` bind a unique TASK execution
 unit ID (historical `--sprint`/sprint_id) linked to its sprint and stage in the
 existing TODO, not one aggregate journal for all stages or tasks.
 Do not leave file work bound to an incompatible legacy app-server adapter or
-call a text-only profile a file route. Record the resolved executable/module
-hashes, task profile and actual file read/write results; validation alone is not
+call a text-only profile a file route. Record the logical command/reference,
+source-module integrity, task profile and actual file read/write results; validation alone is not
 qualification. An unchanged, separately qualified adapter route remains valid.
 
 Keep an existing native sprint's reviewed execution binding. All bundled native
@@ -238,10 +240,10 @@ original records. Do not promote one into an ordinary send. Do not change
 unrelated bound settings or imply snapshots/migration; see
 [existing-session configuration](chats.md#existing-session-configuration).
 
-Inspect selected kind/platform/protocol, runtime/helper paths/reviewed hashes,
+Inspect selected kind/platform/protocol, logical command/reference,
 protected home/settings/auth references and exact binding/final-profile evidence.
-Do not read credential values or execute runtime discovery merely to fill this
-checklist. Codex local probe/synthetic tool bootstrap follow the actual rights
+Do not inspect executable contents, headers, hashes, provenance or credential
+values, or execute programs merely to fill this checklist. Codex local probe/synthetic tool bootstrap follow the actual rights
 and conditional sandbox requirements in [qualification](qualification.md); this optional bootstrap is
 Codex-only. Claude needs independently established compatible restricted-print
 session evidence; presence/help is insufficient. This is manual guidance, not
@@ -287,7 +289,7 @@ When fresh-client reopening requires durable native provider registration,
 perform the supported add-only registration under existing setup authority;
 per-thread overrides alone do not establish fresh-client resolution. Reconcile
 unknown operations before changing bindings. If a change exceeds that authority,
-needs new provider/data authorization, runtime installation/pin upgrade or another
+needs new provider/data authorization, runtime installation or another
 ungranted action, prepare its exact scope and ask only for that material decision. Do not merely tell the human to
 "connect a host" or hand back a generic setup checklist. Unsupported native wire
 or a missing protected credential reference stays a concrete missing input; do

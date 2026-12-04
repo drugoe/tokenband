@@ -6,12 +6,12 @@
 
 Download the installation archive:
 
-- [tokenband-0.6.23-skill.zip](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.23-skill.zip)
-- SHA-256: `7a255efa17852172e69740fe75f1d7e12fec42310b10c393475a44e80ea7f480`
+- [tokenband-0.6.28-skill.zip](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.28-skill.zip)
+- SHA-256: `db44d951e5201fbd5eaab2c7c52b636c7e7009e05a4c5b0e17a90aa6d2e3b0ea`
 
-Version **0.6.23**, experimental; revision **20261130.2**. The archive contains 34 entries under `tokenband/`: `SKILL.md`, reference documents, templates and the optional Python worker with its supporting modules. It is an instruction set, not a finished configured environment. Use this checksum only for this exact archive.
+Version **0.6.28**, experimental; revision **20261204.1**. The archive contains 34 entries under `tokenband/`: `SKILL.md`, reference documents, templates and the optional Python worker with its supporting modules. It is an instruction set, not a finished configured environment. Use this checksum only for this exact archive.
 
-**Update note:** This cumulative update changes the icon for authorized final task closure without success to ❎ and requires canonical task intake before acting on eligible direct commands, while retaining explicit manager-side handoff. See the [0.6.23 release notes](releases/0.6.23.md).
+**Update note:** Version 0.6.28 uses ordinary native Codex command availability and typed, thread-matched read-state validation. Cumulative instructions add scoped UI design-skill routing and an optional discussion-only common project chat, with explicit human authorization for each common-origin task and its current scope before execution allocation or launch. See the [0.6.28 release notes](releases/0.6.28.md).
 
 ## 2. Place the skill for your host
 

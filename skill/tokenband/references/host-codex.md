@@ -3,7 +3,7 @@
 Read this reference only for the selected Codex session host. Resolve its native
 runtime, configuration and optional local socket through user settings/discovery;
 the core settings remain in WORKFLOW_HOME. The managing model need not belong
-to this host's default provider. Use the installed version's qualified schema.
+to this host's default provider. Use the actually supported app-server schema and preserve its control contract; version metadata is not an eligibility gate.
 See the [official App Server reference](https://learn.chatgpt.com/docs/app-server).
 
 Use this reference for internal coordination chats, authorized external worker execution,
@@ -139,7 +139,7 @@ uses its own App Server over stdio for the worker lifecycle.
 
 1. Select an existing protected task configuration whose `roles.main_external`
    points to the requested provider, model, and effort. Verify the profile's
-   `chat.driver` and `chat.native_provider`, the driver's pinned Windows
+   `chat.driver` and `chat.native_provider`, the driver's selected Windows
    runtime, `owned-stdio` connection and `native_home`, and the existing
    provider registration. The provider alias for the authorization and the
    native provider ID are different fields. Examples: StepFun
@@ -190,7 +190,7 @@ a host or worktree operation that requires an outside path follows
 [chats](chats.md#project-and-folder-binding) as a concrete limitation, not a
 silent outside creation.
 
-The pinned schema supports three binding surfaces. `thread/start` takes an
+The documented schema supports three binding surfaces. `thread/start` takes an
 optional `projectId` next to `cwd`, and a durable thread persists the
 assignment. `thread/metadata/update` assigns an existing project ID to an
 existing thread, or clears it with an empty string. `project/update` sets an
@@ -199,7 +199,7 @@ project; read the existing roots first and supply their union with all required
 working folders, preserving unrelated roots. Confirm the actual readback; do not
 replace the list with only the newest folder. `thread/resume` carries no
 `projectId`, so resuming never changes the binding. Check support for every
-field on the pinned host/version: a schema field is not a route capability, and
+field on the actual selected host: a schema field is not a route capability, and
 the selected helper's whitelist decides what may actually be called.
 
 For project association, verify that projectId is a supported native
@@ -228,7 +228,7 @@ When no supported explicit grouping is available, keep the canonical project
 root as `cwd` for the new chat and convey the actual task/worktree directory
 explicitly in the brief, the command `workdir` and absolute paths; a relative
 path then resolves inside the main checkout, so any command that must touch the
-work directory names it explicitly. This variant is expressible in the pinned
+work directory names it explicitly. This variant is expressible in the documented
 schema (`cwd`, `runtimeWorkspaceRoots` with absolute paths) but it is not an
 attested GUI outcome and it adds no native grouping.
 
@@ -269,7 +269,7 @@ no dedicated creation tool is exposed. Reuse [selected setup](setup.md#complete-
 and distinguish workflow text API configuration from the native provider registry.
 A text-only workflow profile is not a native-host inspection result.
 
-Resolve the current OS and trusted executable/version first. On a version that
+Resolve the current OS and available configured command first. On a host that
 supports it, the discovery command below inspects an existing daemon; it is not
 a request to start another app-server. Use only that version's actual supported
 schema and protected configuration. Missing local shell/read access means host
@@ -300,28 +300,25 @@ unavailable", a text-connection status or an unexecuted generic checklist.
 
 ### Discover and validate the existing writer
 
-Resolve the actual runtime and reviewed executable SHA256 from trusted current
-host configuration, following [setup](setup.md) and [paths](paths.md). Do not
-substitute a PATH alias, wrapper or similarly named binary. For a pinned version
-that supports the discovery command, invoke that resolved runtime with
-`app-server daemon version`. Inspect its bounded discovery metadata: running
-status, matching CLI/App Server versions, managed executable and discovered
-`socketPath`. Compare the managed executable's bytes with the configured pin.
-Missing, conflicting or ambiguous daemon identity is a blocker; it is not
-permission to launch another writer or try arbitrary sockets. No private socket
-path, numeric UID, binary location, endpoint or authentication value belongs in
-this guide. Discovery through the existing protected host configuration does not
-require modifying global settings.
+Select the ordinary available command through trusted current host configuration,
+following [setup](setup.md) and [paths](paths.md). Scripts, shims and PATH aliases
+are permitted. Invoke `app-server daemon version` for bounded JSON discovery:
+running status, shaped managedCodexPath advertisement and absolute socketPath.
+CLI/App Server versions are metadata; do not compare them for eligibility.
+Do not resolve or inspect the advertised program as executable provenance, read
+its bytes/headers or calculate runtime hashes. Missing or ambiguous socket/status
+metadata remains a blocker, never permission to launch another writer or guess
+sockets. Keep private host paths, endpoints and authentication values out of this
+guide. Discovery changes no global settings.
 
-Open the discovered socket with `UnixWebSocket(discovered_socket,
-expected_hash=reviewed_runtime_sha256)`. The installed Linux transport checks that
-the path is a socket owned by the current user, rejects externally writable or
-symlink ancestors, and uses actual `SO_PEERCRED` to check the connected peer UID.
-It resolves the peer executable through `/proc/<peer-pid>/exe` and compares its
-SHA256 with the expected runtime pin, then validates the WebSocket upgrade.
-Discovery metadata alone is not peer validation. Never disable these checks or
-pretend that a Windows path converted to Unix syntax validates a Windows peer.
-Close only this client connection; never signal or stop the shared daemon.
+Open the discovered socket with `UnixWebSocket(discovered_socket)`. The Linux
+transport requires a socket owned by the current user, rejects externally writable
+or symlink ancestors, checks connected peer UID using actual `SO_PEERCRED`, and
+validates the WebSocket upgrade/framing. The optional expected_hash compatibility
+argument is ignored. No /proc/*/exe read or program attestation is performed.
+These checks authenticate the local user/socket and protocol, not executable
+provenance. Do not disable them or convert a Windows path into fake Unix peer
+validation. Close only this client connection; never signal or stop the daemon.
 
 `RPC(transport)` performs `initialize` with the installed supported capabilities
 (including `experimentalApi`) and then sends `initialized`. Initialize each new
@@ -351,7 +348,7 @@ Only use this creation path for the selected internal provider and model. Apply
    `config.model_reasoning_effort`. For the observed persistent route set
    `allowProviderModelFallback: false` and `ephemeral: false`. Choose a supported
    history mode from this selected host/history evidence; do not universally force
-   legacy. Check support for every field on the pinned host.
+   legacy. Check support for every field on the actual selected host.
    Keep required workspace roots and integration controls consistent with the
    actual parent. Never combine named `permissions` with incompatible `sandbox`
    fields or change a global/default provider to get the desired model.
@@ -534,26 +531,26 @@ and [operations](operations.md).
 ### Bundled Codex route selection
 
 Use the [portable setup chain](setup.md#portable-setup-chain) for the selected
-native provider/auth, `@runtime:ID`, reviewed pin, actual inherited `CODEX_HOME`
+native provider/auth, logical `@runtime:ID`, actual inherited `CODEX_HOME`
 and task-local native-chat/driver binding. Text connection success does not
 establish native wire compatibility. The following is the implemented bundled
 driver's selection contract; it does not expand the separate manual shared surface.
 
 Selection happens **before new allocation**. With `connection: "owned-stdio"`,
-select the pinned owned process. On Linux, `auto`/`shared-unix` performs bounded
+select the available owned command. On Linux, `auto`/`shared-unix` performs bounded
 read-only daemon discovery; it does not start a daemon:
 
 | Discovery observation | Pre-allocation disposition |
 | --- | --- |
-| Known unavailable/unqualified daemon, version mismatch or not running | `auto` may select pinned owned-stdio; explicit shared-unix fails `shared_unavailable`. |
-| Missing/empty advertised executable, or an absolute advertised file proven missing by FileNotFoundError | Shared is unselectable before socket contact; `auto` records `shared_daemon_advertisement_incomplete` / `shared_daemon_runtime_missing` and selects pinned owned-stdio. Explicit shared fails. |
-| Malformed/oversize discovery, invalid field/path shape, wrong executable bytes, unreadable path or uncertain identity | Fail `daemon_identity_unknown`; no fallback after ambiguity. A broad missing_path error is not proof of FileNotFoundError. |
-| Qualified running daemon with pinned executable and valid socket | Select shared-unix, then retain all peer and effective-config checks. |
+| Known unavailable/unqualified daemon or not running | `auto` may select owned-stdio; explicit shared-unix fails `shared_unavailable`. Version differences do not affect eligibility. |
+| Missing/empty managedCodexPath advertisement | Shared is unselectable before socket contact; `auto` records `shared_daemon_advertisement_incomplete` and selects owned-stdio. Explicit shared fails. The advertised program is not resolved or inspected. |
+| Malformed/oversize discovery, invalid field/path shape or uncertain socket identity | Fail `daemon_identity_unknown`; no fallback after ambiguity. |
+| Running daemon with well-shaped advertisement and valid socket | Select shared-unix, then retain all peer and effective-config checks. |
 | Explicit shared-unix outside Linux | Fail `unsupported_shared_transport`. `auto` can select the implemented owned route, subject to its own OS/runtime/control/cleanup prerequisites; this is not evidence that it works on that host. |
 
 Shared always requires current-user socket ownership, protected nonsymlink
-ancestors, `SO_PEERCRED` UID,
-`/proc/<peer-pid>/exe` SHA256 and verified WebSocket upgrade. Missing advertisement
+ancestors, `SO_PEERCRED` UID and verified WebSocket upgrade. Program executable
+provenance/hashes and reported versions are not admission checks. Missing advertisement
 never permits bypassing these checks. After opening, before turns, verify effective
 endpoint/wire, actual approval/reviewer/permission mapping, disabled integrations,
 closed shell environment and admitted profiles. Both effective
@@ -561,6 +558,13 @@ closed shell environment and admitted profiles. Both effective
 retain task-scoped retry 0, it stays blocked with `native_retry_mismatch`; do not
 relax it or change daemon globals/defaults. An explicitly chosen supported
 owned-stdio binding may apply launch overrides for a NEW allocation only.
+
+A completed exact chat can continue after ordinary PATH/PATHEXT or alias target
+changes: persistent equality binds the logical command/reference, provider, home,
+permissions, source/config/auth controls and receipt identities, not resolved
+program filenames or versions. Current environment checks still freeze each
+individual operation. Runtime resolution does not create path_records freshness
+guards. Source/config control aliases and seals remain protected.
 
 A retained accepted, unknown, active or migrating operation keeps its original
 route and owner. A cached `owned-stdio` route name is not a live owner/handle:
@@ -638,7 +642,7 @@ incapability. Preserve the receipt/unknown outcome; do not replay or weaken cont
 
 | Host / route | Actual requirement / limit |
 | --- | --- |
-| Linux shared daemon + installed UnixWebSocket/RPC | Discover actual pinned runtime/socket and validate peer; establish persistent identity/reconnect and supported exact-ID delivery. Tools and active steering require their own route-specific evidence. |
+| Linux shared daemon + installed UnixWebSocket/RPC | Discover available command/socket and validate current-UID peer; establish persistent identity/reconnect and supported exact-ID delivery. Tools and active steering require their own route-specific evidence. |
 | Bundled Codex worker driver | Schema 1 retains its bounded contract. Schema 2 preserves actual builtin full-access and actual approval/network, including never with unknown reviewer, uses ordinary current structural/operation checks without historical qualification; see [ordinary execution](qualification.md#ordinary-codex-schema2-execution). Manual text creation proves no file capability. |
 | Owned stdio / JSONL proxy | Use only the actually implemented compatible binding with its actual controls and owned kernel cleanup. Selection is before allocation; retained accepted/unknown work cannot acquire a new owner. |
 | Windows shared host | Establish actual supported Windows transport and peer validation independently. This installed Unix transport is Linux-only; no fake Unix socket/path conversion or inherited Linux qualification. |

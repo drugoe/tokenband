@@ -4,9 +4,11 @@
 
 Keep project work organised, resumable and independently checked. TokenBand gives AI agents a shared task list, a dedicated chat for each substantial task, and a clear process for reviewing and accepting results.
 
-**[Download ZIP](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.23-skill.zip)** · [Quick start](docs/quickstart.md) · [Example](docs/example.md) · [Русский](README.ru.md)
+**[Download ZIP](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.28-skill.zip)** · [Quick start](docs/quickstart.md) · [Example](docs/example.md) · [Русский](README.ru.md)
 
-**0.6.23** · **Experimental** · [**MIT**](LICENSE)
+**0.6.28** · **Experimental** · [**MIT**](LICENSE)
+
+SHA-256: `db44d951e5201fbd5eaab2c7c52b636c7e7009e05a4c5b0e17a90aa6d2e3b0ea`
 
 ## What you get
 
@@ -19,10 +21,12 @@ Simple factual answers and meaning-preserving mechanical corrections stay direct
 
 ## Latest update
 
-- Tasks closed without success by an authorized final decision use ❎; accepted success remains ✅. Managed-task archive display stays ❎, and ordinary and manager archive display stays ☑️. Archive disposition and task outcome remain separate; temporary Stop, pause, wait and UNKNOWN are not final closure.
-- A verified direct human command to change durable project rules or project/external data in an eligible unbound project chat triggers task intake before the first dependent mutation: establish a unique canonical task entry and its exact acting chat through an authorized writer. Explicit manager-side handoff remains a separate sufficient intake path. Intake grants no new permissions; Stop, UNKNOWN and non-replay rules remain in force.
+- Native Codex routing checks ordinary command availability, without executable-content inspection, executable hash/provenance verification or runtime version/filename pinning.
+- Codex handling validates current read-state notifications by type and thread identity; read position is advisory, not turn progress, success or acceptance.
+- Cumulative instruction updates cover capability-based routing to available design skills for scoped UI work, with no automatic installation, payment or publication permission.
+- The optional common chat is discussion/proposal-only; each common-origin task requires explicit human authorization for its current scope before execution allocation/launch, with valid same-scope approval reusable.
 
-See the [0.6.23 release notes](docs/releases/0.6.23.md).
+See the [0.6.28 release notes](docs/releases/0.6.28.md).
 
 ## How it fits
 

@@ -3,8 +3,15 @@
 Read this reference only when the selected session host is Claude Code. The
 primary model family remains a user choice; a Claude managing chat can also use
 a separately qualified host driver. Resolve the selected native executable and
-configuration from user settings and runtime discovery, then verify its pin and
-supported protocol. No fixed personal path is part of this package.
+configuration from user settings and ordinary command discovery, then verify its
+actual supported protocol and control behavior. Do not inspect/hash program bytes,
+headers or provenance, pin a physical release path/version or require a retained
+copy. Executable legacy metadata is optional and ignored; protected settings/MCP,
+qualification, native auth registration, actual environment and exact UUID/ownership
+checks remain mandatory. Direct configured program filenames are projected to
+`@command:claude-code` in the persistent public snapshot; actual current command
+selection stays operation-local. Source/native-home/settings paths remain exact.
+No fixed personal path is part of this package.
 
 Claude exposes the Agent SDK through Python, TypeScript and the programmable
 claude -p CLI. Persistent sessions can resume by exact session ID. Track the
@@ -25,7 +32,7 @@ Claude Code also has supervised --bg sessions and agents --json --all,
 attach, logs and scoped stop. Background and print modes are distinct.
 Resuming an active background session can copy it; never accept a changed ID as
 same-chat continuation. An agent-view record does not prove desktop visibility.
-Check the installed version before choosing a route. See the
+Check actual supported controls/protocol before choosing a route; reported version is metadata, never an eligibility gate. See the
 [CLI reference](https://code.claude.com/docs/en/cli-reference).
 
 Use native permission handling and qualified tool restrictions, not invented

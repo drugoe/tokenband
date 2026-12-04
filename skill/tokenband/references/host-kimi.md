@@ -47,7 +47,7 @@ Kimi's documented server API is experimental. Its live authenticated
 `/openapi.json` and `/asyncapi.json` describe the particular server. The published
 repository schema below has `info.version: "0.0.0-fixture"`; it is source evidence,
 not proof of an installed version or compatible runtime. Resolve an existing
-trusted binding, version and permission boundary before an authorized host check.
+trusted logical command binding, protocol and permission boundary before an authorized host check.
 Discovery does not authorize installing a CLI, starting a server or reading or
 transferring token values. Loopback, authentication success and a permission-mode
 name alone do not prove process identity or a mapping of the parent's controls;

@@ -75,7 +75,7 @@ class ClaudeDriver:
         q = self.qualification.get("claude", {})
         if (not isinstance(q, dict) or any(q.get(key) is not True for key in REQUIRED_CHECKS)
                 or type(q.get("claude_init_before_input")) is not bool):
-            w.fail("native_qualification_required", "Claude restricted stream lifecycle needs protected version qualification.")
+            w.fail("native_qualification_required", "Claude restricted stream lifecycle needs protected protocol/lifecycle qualification.")
         roots = self.context.get("_protection_roots", [])
         if not roots:
             w.fail("missing_parent_permissions", "Claude requires the trusted neutral protection context.")
@@ -95,15 +95,27 @@ class ClaudeDriver:
         if any(not isinstance(self.expected.get(key), str) or not self.expected[key]
                 or len(self.expected[key]) > 4096 for key in ("model", "effort", "native_provider", "cwd")):
             w.fail("invalid_native_config", "Claude requires a qualified exact model, effort, provider and working directory.")
-        runtime = w.protect_path(self.spec.get("_runtime"), roots)
-        if w.file_hash(runtime) != self.qualification.get("runtime_sha256"):
-            w.fail("native_runtime_changed", "Claude runtime differs from protected qualification.")
-        return digest({"spec": self.spec, "expected": self.expected, "context": self.context,
-                       "qualification": self.qualification, "effective_environment": environment})
+        w.protect_command_path(self.spec.get("_runtime"), roots)
+        from native_sprint import RUNTIME_METADATA, control_binding, logical_runtime_reference
+        if hasattr(self, "_operation_environment") and self._operation_environment != environment:
+            w.fail("native_environment_changed", "Claude environment changed within the current operation.")
+        self._operation_environment = environment
+        qualified = {key: value for key, value in self.qualification.items() if key not in RUNTIME_METADATA}
+        qualified["claude"] = {key: value for key, value in q.items() if key not in RUNTIME_METADATA}
+        qualified["claude"]["claude_environment"] = {key: value for key, value in q["claude_environment"].items() if key not in {"PATH", "PATHEXT"}}
+        if "binding" in qualified:
+            qualified["binding"] = control_binding(qualified["binding"])
+        public_spec = {key: value for key, value in self.spec.items() if key not in RUNTIME_METADATA and key not in {"_runtime", "_raw_runtime"}}
+        if "runtime" in public_spec:
+            public_spec["runtime"] = logical_runtime_reference(self.spec.get("kind"), public_spec["runtime"])
+        if "_binding" in public_spec:
+            public_spec["_binding"] = control_binding(public_spec["_binding"])
+        return digest({"spec": public_spec, "expected": self.expected, "context": self.context,
+                       "qualification": qualified, "effective_environment": {key: value for key, value in environment.items() if key not in {"PATH", "PATHEXT"}}})
 
     def _environment(self, q, roots):
         qualified = q.get("claude_environment")
-        if (not isinstance(qualified, dict) or set(qualified) != set(ENVIRONMENT_NAMES)
+        if (not isinstance(qualified, dict) or set(qualified) - {"PATH", "PATHEXT"} != set(ENVIRONMENT_NAMES) - {"PATH", "PATHEXT"}
                 or any(value is not None and (not isinstance(value, str) or len(value) > 65536 or "\x00" in value)
                        for value in qualified.values())):
             w.fail("native_qualification_required", "Claude needs a closed qualified nonsecret environment binding.")
@@ -125,7 +137,7 @@ class ClaudeDriver:
                     w.fail("unsafe_native_environment", "Unqualified Claude routing, customization, proxy or telemetry environment.")
                 actual[upper] = os.environ[name]
         binding = {name: actual.get(name) for name in ENVIRONMENT_NAMES}
-        if binding != qualified or any(binding[name] is not None for name in FORBIDDEN_ENVIRONMENT_NAMES):
+        if any(binding.get(name) != qualified.get(name) for name in ENVIRONMENT_NAMES if name not in {"PATH", "PATHEXT"}) or any(binding[name] is not None for name in FORBIDDEN_ENVIRONMENT_NAMES):
             w.fail("unsafe_native_environment", "Effective Claude environment differs from its protected qualification.")
         if (binding["CLAUDE_CODE_MAX_RETRIES"] != "0" or binding["CLAUDE_CODE_RETRY_WATCHDOG"] not in (None, "0")
                 or binding["CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK"] != "1"

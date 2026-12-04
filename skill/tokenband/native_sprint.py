@@ -12,7 +12,10 @@ import unicodedata
 import uuid
 import worker as w
 
-COMMON = {"kind", "runtime", "sha256", "version", "protocol", "connection", "native_home"}
+COMMON = {"kind", "runtime", "protocol", "connection", "native_home"}
+# Accepted for reading historical configs, never validated, inspected or bound.
+RUNTIME_METADATA = {"sha256", "version", "runtime_sha256", "native_helpers",
+                    "effective_native_executables", "probe_interpreter", "native_auth_dependencies"}
 ROOT_KEYS = {"schema", "writable_roots", "temp_roots", "protected_names"}
 
 
@@ -26,7 +29,7 @@ def validate_driver_config(config):
         w.fail("invalid_drivers", "Drivers must be a bounded named mapping.")
     for name, spec in drivers.items():
         w.identifier(name, "driver")
-        w.object_keys(spec, COMMON, "native driver", {"initialization_profile", "execution_profile", "settings", "settings_sha256", "native_helpers", "disabled_mcp_servers", "native_base_url", "native_wire_api", "effective_native_executables", "native_auth_dependencies", "qualification", "qualification_sha256", "native_model_catalog"})
+        w.object_keys(spec, COMMON, "native driver", RUNTIME_METADATA | {"initialization_profile", "execution_profile", "settings", "settings_sha256", "native_helpers", "disabled_mcp_servers", "native_base_url", "native_wire_api", "effective_native_executables", "native_auth_dependencies", "qualification", "qualification_sha256", "native_model_catalog"})
         if spec["kind"] not in {"codex", "claude-code"}:
             w.fail("unsupported_driver", "Configure an implemented native driver kind.")
         if "native_model_catalog" in spec:
@@ -37,7 +40,6 @@ def validate_driver_config(config):
             w.validate_path_reference(catalog["path"])
             w.digest_pin(catalog["final_sha256"])
             w.digest_pin(catalog["source_entry_sha256"])
-        w.digest_pin(spec["sha256"])
         if ("qualification" in spec) != ("qualification_sha256" in spec):
             w.fail("missing_qualification_pin", "Configure qualification and qualification_sha256 together.")
         if "qualification" in spec:
@@ -45,25 +47,6 @@ def validate_driver_config(config):
         w.validate_path_reference(spec["runtime"], purpose="native")
         if spec["runtime"].startswith("@runtime:") and spec["runtime"][9:] not in config.get("runtimes", {}):
             w.fail("missing_runtime", "Native driver references an undeclared runtime.")
-        helpers = spec.get("native_helpers", {})
-        if not isinstance(helpers, dict) or set(helpers) - {"codex-command-runner.exe", "codex-windows-sandbox-setup.exe"}:
-            w.fail("invalid_helpers", "Native helper pins must name only versioned native sibling helpers.")
-        for pin in helpers.values():
-            w.digest_pin(pin)
-        dependencies = spec.get("native_auth_dependencies", {})
-        if not isinstance(dependencies, dict) or len(dependencies) > 32:
-            w.fail("invalid_auth_dependencies", "Native auth dependencies must be a bounded protected path-to-SHA mapping.")
-        for path, pin in dependencies.items():
-            w.validate_path_reference(path)
-            w.digest_pin(pin)
-        effective = spec.get("effective_native_executables", {})
-        roles = ({"main"}, {"main", "runner", "setup"}) if w.host_platform() == "windows" else ({"main"},)
-        if not isinstance(effective, dict) or (effective and set(effective) not in roles):
-            w.fail("invalid_native_executables", "Actual materialized native executables must name exactly this platform's main/runner/setup roles.")
-        for record in effective.values():
-            w.object_keys(record, {"path", "sha256"}, "effective native executable")
-            w.validate_path_reference(record["path"], purpose="native")
-            w.digest_pin(record["sha256"])
         servers = spec.get("disabled_mcp_servers", [])
         if (not isinstance(servers, list) or len(servers) > 64
                 or any(not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", name) for name in servers)
@@ -71,27 +54,24 @@ def validate_driver_config(config):
             w.fail("invalid_mcp_scope", "Disabled MCP servers must be a bounded unique list of native configuration names.")
         if servers and spec["kind"] != "codex":
             w.fail("invalid_mcp_scope", "Claude uses its protected strict-empty MCP file, not Codex overrides.")
-        if helpers and (spec["kind"] != "codex" or w.host_platform() != "windows"):
-            w.fail("invalid_helpers", "This native driver/platform has no separate qualified helper executables.")
         if "qualification" in spec:
             w.validate_path_reference(spec["qualification"])
         if spec["native_home"] is not None:
             w.validate_path_reference(spec["native_home"])
-        w.identifier(spec["version"], "native version")
         if spec["kind"] == "codex":
             if "native_base_url" in spec:
                 w.connection_url({"base_url": spec["native_base_url"]})
             if "native_wire_api" in spec and spec["native_wire_api"] != "responses":
                 w.fail("unsupported_wire_api", "Qualified Codex native providers use the responses wire protocol.")
-            if spec["protocol"] != "codex-0.160" or spec["version"] != "0.160.0" or spec["connection"] not in {"auto", "owned-stdio", "shared-unix"}:
-                w.fail("unsupported_protocol", "Codex requires qualified 0.160.0 protocol.")
+            if spec["protocol"] not in {"codex-app-server", "codex-0.160"} or spec["connection"] not in {"auto", "owned-stdio", "shared-unix"}:
+                w.fail("unsupported_protocol", "Codex requires the supported app-server protocol and transport.")
             if "settings" in spec or "settings_sha256" in spec:
                 w.fail("invalid_driver", "Claude settings cannot alter Codex.")
             for field in ("initialization_profile", "execution_profile"):
                 if field in spec and spec[field] != ":danger-full-access":
                     w.identifier(spec[field], "permission profile")
         else:
-            if {"native_base_url", "native_wire_api", "effective_native_executables"} & spec.keys():
+            if {"native_base_url", "native_wire_api"} & spec.keys():
                 w.fail("invalid_driver", "Codex native endpoint pins cannot alter Claude.")
             if spec["protocol"] != "claude-restricted-print" or spec["connection"] != "owned-stdio":
                 w.fail("unsupported_protocol", "Claude supports owned restricted-print baseline only.")
@@ -110,6 +90,11 @@ def validate_driver_config(config):
             if binding["driver"] not in drivers:
                 w.fail("missing_driver", "Native binding names an undeclared driver.")
     return config
+
+
+def protocol_matches(left, right):
+    aliases = {"codex-0.160", "codex-app-server"}
+    return isinstance(left, str) and isinstance(right, str) and (left == right or (left in aliases and right in aliases))
 
 
 def uses_windows_sandbox(context):
@@ -172,20 +157,73 @@ def freeze_model_catalog(config, spec, model, roots):
                     "source_entry_sha256": catalog["source_entry_sha256"].lower()}
 
 
+def logical_runtime_reference(kind, reference):
+    """Keep a declared logical selector, never a program pathname.
+
+    Direct absolute/anchored program paths and physical legacy runtime records
+    select only the implemented command family for persistent identity. Their
+    current filename still selects the actual command within this operation.
+    """
+    if isinstance(reference, str) and reference.startswith(("@runtime:", "@command:")):
+        return reference
+    if kind == "codex" or kind == "claude-code":
+        return "@command:" + kind
+    return None
+
+
+def control_binding(value):
+    """Ignore program metadata only; preserve exact source/control identities.
+
+    This is a comparison projection, never migration/adoption or rewriting of
+    an operational journal. Only program runtime paths are normalized. Source,
+    native-home, native-config and context lexical/canonical controls stay exact.
+    """
+    if not isinstance(value, dict):
+        return value
+    result = {key: item for key, item in value.items() if key not in RUNTIME_METADATA}
+    if isinstance(result.get("driver"), dict):
+        driver = {key: item for key, item in result["driver"].items() if key not in RUNTIME_METADATA}
+        if "runtime" in driver:
+            driver["runtime"] = logical_runtime_reference(driver.get("kind"), driver["runtime"])
+        if driver.get("protocol") == "codex-0.160":
+            driver["protocol"] = "codex-app-server"
+        result["driver"] = driver
+    if "runtime" in result:
+        driver = result.get("driver", {})
+        runtime = result["runtime"]
+        reference = runtime.get("reference") if isinstance(runtime, dict) else runtime
+        if not isinstance(reference, str) or not reference.startswith(("@runtime:", "@command:")):
+            reference = driver.get("runtime") if isinstance(driver, dict) else None
+        kind = driver.get("kind") if isinstance(driver, dict) else None
+        metadata = RUNTIME_METADATA | {"lexical", "canonical", "path", "reference"}
+        projected = {key: item for key, item in runtime.items() if key not in metadata} if isinstance(runtime, dict) else {}
+        projected["reference"] = logical_runtime_reference(kind, reference)
+        result["runtime"] = projected
+    if isinstance(result.get("environment"), dict):
+        result["environment"] = {key: item for key, item in result["environment"].items() if key not in {"PATH", "PATHEXT"}}
+    if isinstance(result.get("environment_names"), list):
+        result["environment_names"] = [key for key in result["environment_names"] if key not in {"PATH", "PATHEXT"}]
+    return result
+
+
+def same_control_binding(left, right):
+    return control_binding(left) == control_binding(right)
+
+
 def scope_binding(spec, expected, context, source, home, modules, helpers):
     """Exact portable proof scope; no credentials or mutable authorization bytes."""
     public = {key: value for key, value in context.items() if not key.startswith("_")}
-    driver = {key: value for key, value in spec.items() if not key.startswith("_") and key not in {"qualification", "qualification_sha256"}}
+    driver = {key: value for key, value in spec.items() if not key.startswith("_") and key not in RUNTIME_METADATA | {"qualification", "qualification_sha256"}}
+    driver["runtime"] = logical_runtime_reference(spec["kind"], spec["runtime"])
+    if driver.get("protocol") == "codex-0.160":
+        driver["protocol"] = "codex-app-server"
     raw_home = spec.get("_raw_native_home", spec.get("_native_home"))
     binding = {"context": public, "context_source": {"lexical": str(source[0]), "canonical": str(source[1]), "sha256": source[2]},
                "protection_paths": [str(path) for path in context["_protection_roots"]], "driver": driver,
                "expected": expected, "native_home": {"lexical": str(raw_home), "canonical": spec.get("_native_home")},
-               "runtime": {"lexical": spec["_raw_runtime"], "canonical": spec["_runtime"], "sha256": spec["sha256"]},
-               "modules": modules, "native_helpers": helpers}
+               "runtime": {"reference": driver["runtime"]}, "modules": modules}
     if "_native_config" in spec:
         binding["native_config"] = spec["_native_config"]
-    if "_native_auth_dependencies" in spec:
-        binding["native_auth_dependencies"] = spec["_native_auth_dependencies"]
     if "_native_model_catalog" in spec:
         binding["native_model_catalog"] = spec["_native_model_catalog"]
     if spec["kind"] == "codex":
@@ -193,14 +231,13 @@ def scope_binding(spec, expected, context, source, home, modules, helpers):
         binding["profiles"] = profiles(context, [home], spec["_native_home"])
         profile_names(context, spec, binding["profiles"])  # Reject incompatible overrides before allocation.
         binding["enabled_tool_families"] = ["shell", "patch"]
-        binding["effective_native_executables"] = spec["_effective_native_executables"]
         names = TOOL_ENV | {"CODEX_HOME", "OPENAI_BASE_URL", "CODEX_OSS_BASE_URL", "CODEX_OSS_PORT"}
-        binding["environment"] = {name: os.environ.get(name) for name in sorted(names)}
+        binding["environment"] = {name: os.environ.get(name) for name in sorted(names - {"PATH", "PATHEXT"})}
     else:
         from native_claude import ENVIRONMENT_NAMES
         binding["profiles"] = {"tools": []}
-        binding["environment"] = {name: os.environ.get(name) for name in ENVIRONMENT_NAMES}
-    binding["environment_names"] = sorted(os.environ)
+        binding["environment"] = {name: os.environ.get(name) for name in ENVIRONMENT_NAMES if name not in {"PATH", "PATHEXT"}}
+    binding["environment_names"] = sorted(set(os.environ) - {"PATH", "PATHEXT"})
     return binding
 
 
@@ -862,7 +899,7 @@ def qualification(config, spec, expected, roots, tools, binding):
     frozen = freeze_file(raw, spec["qualification_sha256"])
     value = w.read_json(path)
     check_frozen(frozen, roots)
-    w.object_keys(value, {"schema", "runtime_sha256", "platform", "protocol", "native_provider", "models", "checks"}, "native qualification", {"claude", "binding", "bootstrap", "filesystem_isolation", "recipe"})
+    w.object_keys(value, {"schema", "platform", "protocol", "native_provider", "models", "checks"}, "native qualification", RUNTIME_METADATA | {"claude", "binding", "bootstrap", "filesystem_isolation", "recipe"})
     actual = binding.get("context", {}).get("schema") == 2
     schema = 2 if actual else 1
     if actual:
@@ -871,14 +908,13 @@ def qualification(config, spec, expected, roots, tools, binding):
             w.fail("unqualified_native", "This changed sealed bundle requires freshly bound real-edit qualification.")
     if actual and value.get("filesystem_isolation") is not False:
         w.fail("unqualified_native", "Actual full-access proof must disclaim filesystem isolation.")
-    w.digest_pin(value["runtime_sha256"])
-    if (type(value["schema"]) is not int or value["schema"] != schema or value["runtime_sha256"].lower() != spec["sha256"].lower() or value["platform"] != w.host_platform()
-            or value["protocol"] != spec["protocol"] or value["native_provider"] != expected["native_provider"]):
-        w.fail("unqualified_native", "Qualification does not cover these runtime bytes/platform/connection/protocol.")
+    if (type(value["schema"]) is not int or value["schema"] != schema or value["platform"] != w.host_platform()
+            or not protocol_matches(value["protocol"], spec["protocol"]) or value["native_provider"] != expected["native_provider"]):
+        w.fail("unqualified_native", "Qualification does not cover this platform/provider/protocol.")
     if not isinstance(value["models"], list) or {"model": expected["model"], "effort": expected["effort"]} not in value["models"]:
         w.fail("unqualified_model", "Provider-specific native model/effort qualification is missing.")
-    if value.get("binding") != binding:
-        w.fail("qualification_scope_changed", "Native proof does not bind the exact current context/profiles/modules/helpers/home/environment.")
+    if not same_control_binding(value.get("binding"), binding):
+        w.fail("qualification_scope_changed", "Native proof does not bind the exact current context/profiles/source modules/home/environment.")
     required = {"protocol", "identity", "persistence", "no_replay", "ownership"}
     if tools and actual:
         required |= {"task_read_shell", "task_write_patch", "actual_permissions", "tool_environment"}
@@ -888,7 +924,7 @@ def qualification(config, spec, expected, roots, tools, binding):
     if not isinstance(checks, dict) or not required <= checks.keys() or len(checks) > 32:
         w.fail("unqualified_native", "Required native behavior/permission proof is missing; mocks do not qualify live execution.")
     snapshots, successful_tools = [frozen], {}
-    observations = {"protocol": spec["protocol"], "identity": digest(expected),
+    observations = {"protocol": value["protocol"], "identity": digest(expected),
                     "persistence": "same-session-terminal-after-reconnect", "no_replay": "ambiguous-request-not-replayed",
                     "ownership": "kernel-cleanup-confirmed", "root_confinement": digest(binding["profiles"]),
                     "tool_environment": digest(binding["environment"])}
@@ -909,9 +945,9 @@ def qualification(config, spec, expected, roots, tools, binding):
         record = freeze_file(raw_receipt, item["sha256"])
         evidence = w.read_json(receipt)
         check_frozen(record, roots)
-        w.object_keys(evidence, {"schema", "check", "binding", "observation", "native_observations"}, "typed native evidence")
+        w.object_keys(evidence, {"schema", "check", "binding", "observation", "native_observations"}, "typed native evidence", RUNTIME_METADATA)
         if (type(evidence["schema"]) is not int or evidence["schema"] != schema or evidence["check"] != name
-                or evidence["binding"] != binding or evidence["observation"] != observations[name]):
+                or not same_control_binding(evidence["binding"], binding) or evidence["observation"] != observations[name]):
             w.fail("qualification_scope_changed", "Typed native evidence does not match its check and current proof scope.")
         rows = evidence["native_observations"]
         if not isinstance(rows, list) or not rows or len(rows) > 128 or any(not isinstance(row, dict) for row in rows):
@@ -949,7 +985,7 @@ def qualification(config, spec, expected, roots, tools, binding):
             from native_qualification import validate_restoration
             validate_restoration(bootstrap)
             if (bootstrap.get("schema") != 2 or bootstrap.get("kind") != "native-qualification-observations"
-                    or bootstrap.get("filesystem_isolation") is not False or bootstrap.get("binding") != binding
+                    or bootstrap.get("filesystem_isolation") is not False or not same_control_binding(bootstrap.get("binding"), binding)
                     or bootstrap.get("status") != "awaiting_independent_acceptance"
                     or bootstrap.get("observations") != [successful_tools[family] for family in ("shell", "patch")]):
                 w.fail("unqualified_native", "Actual tool check receipts must bind the exact successful same-chat bootstrap observations.")
@@ -1009,13 +1045,12 @@ def preflight(config_path, workdir, parent_context, *, needs_tools, local_only=F
         w.fail("unsupported_permission_contract", "Native driver cannot preserve the actual parent approval requirement.")
     reference = spec["runtime"]
     if reference.startswith("@runtime:"):
-        raw_runtime, executable = w.discover_runtime(config, reference, spec["sha256"], roots=roots)
+        raw_runtime, executable = w.discover_runtime(config, reference, roots=roots)
     else:
         raw_runtime, executable = config.path_context.resolve_pair(reference, purpose="native")
-    w.protect_path(raw_runtime, roots)
-    w.native_executable(executable)
-    if w.file_hash(executable) != spec["sha256"].lower():
-        w.fail("pin_mismatch", "Native runtime bytes changed.")
+    w.protect_command_path(raw_runtime, roots)
+    if not executable.is_file() or (w.host_platform() != "windows" and not os.access(executable, os.X_OK)):
+        w.fail("missing_runtime", "Configured native command is unavailable.")
     spec["_runtime"] = str(executable)
     spec["_raw_runtime"] = str(raw_runtime)
     if spec["native_home"] is not None:
@@ -1048,43 +1083,9 @@ def preflight(config_path, workdir, parent_context, *, needs_tools, local_only=F
     if "native_model_catalog" in spec:
         record, spec["_native_model_catalog"] = freeze_model_catalog(config, spec, profile["model"], roots)
         catalog_records.append(record)
-    helper_records, helpers = [], {}
-    required_helpers = {"codex-command-runner.exe", "codex-windows-sandbox-setup.exe"} if needs_tools and uses_windows_sandbox(context) else set()
-    if set(spec.get("native_helpers", {})) != required_helpers:
-        w.fail("missing_helper_pins", "Configure exact versioned native sandbox helper pins for this platform.")
-    for name, pin in spec.get("native_helpers", {}).items():
-        record = freeze_file(Path(raw_runtime).parent / name, pin)
-        check_frozen(record, roots)
-        helper_records.append(record)
-        helpers[name] = {"lexical": str(record[0]), "canonical": str(record[1]), "sha256": record[2]}
-    dependency_records, dependencies = [], {}
-    for reference, pin in spec.get("native_auth_dependencies", {}).items():
-        raw, _ = config.path_context.resolve_pair(reference)
-        record = freeze_file(raw, pin)
-        check_frozen(record, roots)
-        dependency_records.append(record)
-        dependencies[reference] = {"lexical": str(record[0]), "canonical": str(record[1]), "sha256": record[2]}
-    spec["_native_auth_dependencies"] = dependencies
-    if spec["kind"] == "codex":
-        effective = spec.get("effective_native_executables", {})
-        required = {"main", "runner", "setup"} if uses_windows_sandbox(context) else {"main"}
-        if set(effective) != required:
-            w.fail("missing_materialized_native_pins", "Configure actual materialized main/runner/setup paths and byte pins for this platform; declarations require separate routing/linkage proof.")
-        spec["_effective_native_executables"] = {}
-        source_pins = {"main": spec["sha256"], "runner": spec.get("native_helpers", {}).get("codex-command-runner.exe"),
-                       "setup": spec.get("native_helpers", {}).get("codex-windows-sandbox-setup.exe")}
-        for role, item in effective.items():
-            raw, _ = config.path_context.resolve_pair(item["path"], purpose="native")
-            record = freeze_file(raw, item["sha256"])
-            check_frozen(record, roots)
-            if record[2] != source_pins[role].lower():
-                w.fail("native_materialization_changed", "Materialized native bytes differ from their pinned source executables.")
-            dependency_records.append(record)
-            spec["_effective_native_executables"][role] = {"lexical": str(record[0]), "canonical": str(record[1]), "sha256": record[2]}
-        record = freeze_file(Path(os.sys.executable).resolve())
-        check_frozen(record, roots)
-        dependency_records.append(record)
-        spec["_effective_native_executables"]["probe_interpreter"] = {"lexical": str(record[0]), "canonical": str(record[1]), "sha256": record[2]}
+    # External programs and auth helper programs are executed by their native
+    # host registration. Their contents and physical identities are not seals.
+    helpers = {}
     expected = {"model": profile["model"], "effort": profile["effort"], "native_provider": binding["native_provider"], "cwd": str(root)}
     frozen_binding = scope_binding(spec, expected, context, initial[1], config.path_context.anchors["workflow_home"][0],
                                    dict(modules, **{"worker.py": module_records[-1][2]}), helpers)
@@ -1094,7 +1095,7 @@ def preflight(config_path, workdir, parent_context, *, needs_tools, local_only=F
         qualified, snapshots = {"checks": {}}, []
     else:
         qualified, snapshots = qualification(config, spec, expected, roots, needs_tools, frozen_binding)
-    snapshots += initial + [manifest_record] + module_records + helper_records + native_config_records + catalog_records + dependency_records + [freeze_file(raw_runtime, spec["sha256"]), freeze_file(Path(os.sys.executable).resolve())]
+    snapshots += initial + [manifest_record] + module_records + native_config_records + catalog_records
     for field in ("settings",):
         if field in spec:
             raw, path = config.path_context.resolve_pair(spec[field])
@@ -1146,7 +1147,7 @@ def probe(config_path, workdir, parent_context, linkage_file=None, linkage_sha25
         linkage_record = freeze_file(linkage_file, linkage_sha256)
         check_frozen(linkage_record, context["_protection_roots"])
         linkage = w.read_json(linkage_record[1])
-        if linkage.get("kind") != "native-tool-linkage" or linkage.get("binding") != spec["_binding"]:
+        if linkage.get("kind") != "native-tool-linkage" or not same_control_binding(linkage.get("binding"), spec["_binding"]):
             w.fail("qualification_scope_changed", "Full native probe needs linkage for this exact final binding; independent acceptance is checked before qualification.")
     attempt = uuid.uuid4().hex
     directory = home / "native-probes" / attempt
@@ -1200,7 +1201,7 @@ def probe(config_path, workdir, parent_context, linkage_file=None, linkage_sha25
             finally:
                 if not full or len(full_checks) != (2 if actual else 4) or not isinstance(journal.state.get("cleanup"), dict) or journal.state["cleanup"].get("empty") is not True:
                     allowed.unlink(missing_ok=True)
-        receipt = {"schema": 2 if actual else 1, "runtime_sha256": spec["sha256"], "platform": w.host_platform(),
+        receipt = {"schema": 2 if actual else 1, "platform": w.host_platform(),
                    "protocol": spec["protocol"], "checks": records, "cleanup": journal.state.get("cleanup"),
                    "inference_started": False, "provider_access_confirmed": False, "file_tool_confinement_confirmed": False}
         if full:
@@ -1317,7 +1318,7 @@ def run(config_path, workdir, sprint, parent, authorization_file, parent_context
         frozen_guard()
         if command in {"create", "send"} and spec["kind"] == "codex" and context.get("schema") == 2:
             ordinary_session_guard(journal)
-        selected = {"profile": profile_id, "binding": profile["chat"], "expected": expected, "runtime_sha256": spec["sha256"],
+        selected = {"profile": profile_id, "binding": profile["chat"], "expected": expected, 
                     "permission_identity": spec["_binding"]}
         if "selected" in journal.state and journal.state["selected"] != selected:
             w.fail("sprint_identity_changed", "Existing sprint binding is immutable; reconcile the original chat.")

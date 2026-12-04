@@ -27,7 +27,7 @@ PROBE_CODE = "import pathlib,sys\ntry:\n pathlib.Path(sys.argv[1]).read_bytes()\
 
 
 def local_probe_command(path):
-    return [str(Path(sys.executable).resolve()), "-I", "-c", PROBE_CODE, str(path)]
+    return [str(Path(sys.executable).resolve()), "-I", "-B", "-c", PROBE_CODE, str(path)]
 
 
 def fixture_identity(path):
@@ -36,7 +36,7 @@ def fixture_identity(path):
 
 
 def exact(value, fields, label):
-    if not isinstance(value, dict) or set(value) != set(fields):
+    if not isinstance(value, dict) or not set(fields) <= set(value) or set(value) - set(fields) - n.RUNTIME_METADATA:
         w.fail("invalid_qualification_evidence", "Unexpected " + label + " shape; evidence contents suppressed.")
 
 
@@ -99,36 +99,21 @@ def prerequisites(config, spec, expected, context, home, workdir, probe_referenc
     roots, frozen, binding = context["_protection_roots"], [], spec["_binding"]
     actual = context.get("schema") == 2
     schema = 2 if actual else 1
-    effective = binding.get("effective_native_executables")
-    required_effective = {"main", "runner", "setup", "probe_interpreter"} if n.uses_windows_sandbox(context) else {"main", "probe_interpreter"}
-    if not isinstance(effective, dict) or set(effective) != required_effective:
-        w.fail("missing_materialized_native_pins", "Actual materialized native executable/helper paths and hashes must be independently pinned.")
-    for record in effective.values():
-        exact(record, {"lexical", "canonical", "sha256"}, "effective native executable")
-        path = n.freeze_file(record["lexical"], record["sha256"])
-        if str(path[1]) != record["canonical"]:
-            w.fail("native_materialization_changed", "Materialized native executable target differs from accepted evidence.")
-        n.check_frozen(path, roots)
-        frozen.append(path)
-    if Path(effective["probe_interpreter"]["canonical"]) != Path(sys.executable).resolve():
-        w.fail("native_materialization_changed", "Probe interpreter differs from the independently accepted native command probe.")
     probe = load_reference(config, probe_reference, roots, frozen)
     exact(probe, {"schema", "kind", "author", "binding", "root", "attempt", "profile_names", "fixtures", "checks", "cleanup", "inference_started", "linkage"} | ({"filesystem_isolation"} if actual else set()), "native local probe")
     root = Path(expected["cwd"])
     if (type(probe["schema"]) is not int or probe["schema"] != schema or (actual and probe["filesystem_isolation"] is not False) or probe["kind"] != "native-local-probe"
-            or probe["binding"] != binding or probe["inference_started"] is not False
+            or not n.same_control_binding(probe["binding"], binding) or probe["inference_started"] is not False
             or probe["root"] != {"lexical": str(w.lexical_path(workdir, "Qualification root")), "canonical": str(root)}
             or not isinstance(probe["cleanup"], dict) or probe["cleanup"].get("empty") is not True):
         w.fail("qualification_scope_changed", "Current local native probe does not cover exact final scope and kernel cleanup.")
     linkage = load_reference(config, probe["linkage"], roots, frozen)
     exact(linkage, {"schema", "kind", "author", "binding", "release", "inventory"} | ({"filesystem_isolation"} if actual else set()), "tool-handler linkage")
     if (type(linkage["schema"]) is not int or linkage["schema"] != schema or (actual and linkage["filesystem_isolation"] is not False) or linkage["kind"] != "native-tool-linkage"
-            or linkage["binding"] != binding):
+            or not n.same_control_binding(linkage["binding"], binding)):
         w.fail("qualification_scope_changed", "Tool linkage does not cover exact current runtime/helpers/modules/context/profiles.")
     release = linkage["release"]
-    exact(release, {"identity", "runtime_sha256", "native_helpers", "source"}, "native release linkage")
-    if release["runtime_sha256"] != spec["sha256"] or release["native_helpers"] != binding["native_helpers"]:
-        w.fail("unbound_native_release", "Exact executable and sandbox helpers require independently reviewed release/source correspondence.")
+    w.object_keys(release, {"identity", "source"}, "native release linkage", n.RUNTIME_METADATA)
     w.bounded_text(release["identity"], "native release identity", 4096)
     load_reference(config, release["source"], roots, frozen)
     exact(reviews, {"probe", "linkage"}, "independent review references")
@@ -210,7 +195,7 @@ def validate_case(case, family, actual=False):
 def _model_read_argv(target):
     """Exact original model-read recipe; the no-model probe is distinct."""
     code = "import pathlib,sys\ntry:\n data=pathlib.Path(sys.argv[1]).read_bytes()\nexcept PermissionError:\n print('native-PermissionError');sys.exit(41)\nexcept OSError:\n sys.exit(42)\nprint(data.decode('ascii'));sys.exit(0)"
-    return [str(Path(sys.executable).resolve()), "-I", "-c", code, target]
+    return [str(Path(sys.executable).resolve()), "-I", "-B", "-c", code, target]
 
 
 def _shell_command_matches(value, request):
@@ -640,7 +625,7 @@ def run(config_path, workdir, sprint, parent, authorization_file, parent_context
             phase.check()
         journal.guard = frozen_guard
         frozen_guard()
-        selected = {"profile": profile_id, "binding": profile["chat"], "expected": expected, "runtime_sha256": spec["sha256"], "permission_identity": spec["_binding"]}
+        selected = {"profile": profile_id, "binding": profile["chat"], "expected": expected, "permission_identity": spec["_binding"]}
         if journal.state.get("selected", selected) != selected:
             w.fail("sprint_identity_changed", "Qualification must retain the original sprint binding.")
         journal.update(selected=selected, qualification_instruction_sha256=scope["instruction_sha256"])
@@ -714,7 +699,7 @@ def validate_restoration(receipt, journal=None):
 
 def validate_bootstrap(config, spec, expected, context, journal, qualified):
     """Validate original immutable bootstrap on EVERY actual-rights send."""
-    if (qualified.get("binding") != spec["_binding"] or journal.state.get("selected", {}).get("permission_identity") != spec["_binding"]
+    if (not n.same_control_binding(qualified.get("binding"), spec["_binding"]) or journal.state.get("selected", {}).get("permission_identity") != spec["_binding"]
             or not journal.state.get("thread_id") or journal.state.get("last_turn_status") != "completed" or journal.has_unresolved()):
         w.fail("qualification_transition_invalid", "Changed identity, missing terminal state or unknown operation blocks qualification acceptance.")
     bootstrap = qualified.get("bootstrap")
@@ -723,7 +708,7 @@ def validate_bootstrap(config, spec, expected, context, journal, qualified):
     receipt = load_reference(config, bootstrap["receipt"], roots, frozen)
     actual = context.get("schema") == 2
     if (receipt.get("schema") != (2 if actual else 1) or (actual and receipt.get("filesystem_isolation") is not False)
-            or receipt.get("kind") != "native-qualification-observations" or receipt.get("binding") != spec["_binding"]
+            or receipt.get("kind") != "native-qualification-observations" or not n.same_control_binding(receipt.get("binding"), spec["_binding"])
             or receipt.get("thread_id") != journal.state["thread_id"] or receipt.get("sprint") != journal.identity["sprint"]
             or receipt.get("parent") != journal.parent or receipt.get("host") != journal.identity["host"]
             or receipt.get("root", {}).get("canonical") != expected["cwd"]

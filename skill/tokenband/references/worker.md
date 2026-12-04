@@ -260,9 +260,20 @@ CLI не обнаруживает прежнего writer другой опер�
 operation не подходит. Live control, denial/Stop и UNKNOWN не ослабляются.
 
 Bind model.chat={driver,native_provider} in user configuration. Named drivers
-retain kind, runtime, sha256, version, protocol, connection, native_home,
+retain kind, runtime (logical selector or supported explicit program path),
+protocol, connection and native_home,
 and, for legacy/diagnostic use, the paired qualification and qualification_sha256.
+Executable sha256/version/runtime_sha256, native_helpers,
+effective_native_executables, probe_interpreter and native_auth_dependencies are
+optional ignored historical metadata. They are never digest-validated, read,
+compared or used in admission/equality/guards, including diagnostic/schema1/Claude
+evidence. Source/config/auth/settings/receipt SHA256 fields retain their integrity
+meaning and remain required where specified.
 For ordinary Codex schema2 that pair is optional and no historical record is loaded.
+Persistent scope projects explicit program filenames to the implemented command
+family, while keeping declared @runtime:ID selectors logical. Changing a direct
+program filename between completed operations does not change chat identity;
+source/native-home/native-config path controls and UNKNOWN fences remain exact.
 For a selected native route read [chat coordination](chats.md) and ONLY its host:
 [Codex](host-codex.md) or [Claude](host-claude.md), with distinct actual controls.
 The [portable chain](setup.md#portable-setup-chain) owns registration, protected
@@ -276,10 +287,10 @@ with current compatibility, actual controls and operation-scoped integrity check
 It needs no historical qualification, recipe or synthetic bootstrap. Optional
 diagnostics and legacy schema1/Claude retain their own evidence requirements;
 mocks/help/success flags establish no observed native file capability.
-The optional native_helpers mapping pins the platform's required native sandbox
-helpers; Windows schema1 Codex requires both supported sandbox helpers; schema2 full access
-uses its main executable without an unused sandbox. Linux and
-Claude do not inherit Windows helper requirements.
+No runtime/helper/interpreter/native-library program fingerprint is required.
+Windows schema1 still requires actual elevated sandbox readiness; schema2 full
+access uses no unused sandbox. Existing native authentication registration and
+credential references remain with their host; helper program bytes are not seals.
 Codex's optional disabled_mcp_servers lists native server names to disable only
 for this launch. Setup inspects names and enabled flags without copying their
 arguments, environment or credentials. Any remaining enabled integration blocks
@@ -307,8 +318,8 @@ Tool confinement must cover initialization and substantive execution, including
 actual file/shell paths and denied secret reads. An unrestricted host file API
 cannot prove that model tools enforce a permission profile.
 
-`native-probe --workdir ... --parent-context ...` checks the pinned native Codex
-runtime and selected profiles with synthetic local commands, without model
+`native-probe --workdir ... --parent-context ...` checks the available native Codex
+command and selected profiles with synthetic local commands, without model
 inference or creating a chat. its optional diagnostic receipt does not replace current ordinary startup checks.
 It is not a prerequisite to ordinary schema2 execution. Keep the final root/profiles
 unchanged when collecting optional qualification.
@@ -372,7 +383,7 @@ without spaces. This binds consent to one exact sprint operation; another sprint
 brief operation or profile cannot reuse it.
 Evidence records are not grants; the caller establishes the trusted source, and
 the real host's approval system still decides. Changed settings/evidence/pins block
-the next mutation. No automatic runtime download, pin upgrade, secret discovery,
+the next mutation. No automatic runtime download, secret discovery,
 provider fallback, benchmark or global model change is part of doctor/setup.
 
 ## Explicit text uncertainty commands
