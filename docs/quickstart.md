@@ -6,12 +6,12 @@
 
 Download the installation archive:
 
-- [tokenband-0.6.28-skill.zip](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.28-skill.zip)
-- SHA-256: `db44d951e5201fbd5eaab2c7c52b636c7e7009e05a4c5b0e17a90aa6d2e3b0ea`
+- [tokenband-0.6.29-skill.zip](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.29-skill.zip)
+- SHA-256: `908c5e933a75872a4dd84bb269adadd84373b7776d01e937f36f188ed6eb1c9b`
 
-Version **0.6.28**, experimental; revision **20261204.1**. The archive contains 34 entries under `tokenband/`: `SKILL.md`, reference documents, templates and the optional Python worker with its supporting modules. It is an instruction set, not a finished configured environment. Use this checksum only for this exact archive.
+Version **0.6.29**, experimental; revision **20261205.1**. The archive contains 34 entries under `tokenband/`: `SKILL.md`, reference documents, templates and the optional Python worker with its supporting modules. It is an instruction set, not a finished configured environment. Use this checksum only for this exact archive.
 
-**Update note:** Version 0.6.28 uses ordinary native Codex command availability and typed, thread-matched read-state validation. Cumulative instructions add scoped UI design-skill routing and an optional discussion-only common project chat, with explicit human authorization for each common-origin task and its current scope before execution allocation or launch. See the [0.6.28 release notes](releases/0.6.28.md).
+**Update note:** Task execution and its result stay in the bound task chat; READY is not execution. Manager checks and integration remain, and valid existing authorization needs no repeated start. See the [0.6.29 release notes](releases/0.6.29.md).
 
 ## 2. Place the skill for your host
 

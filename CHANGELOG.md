@@ -1,3 +1,17 @@
+# TokenBand 0.6.29 — experimental
+
+5 December / декабря 2026 · revision / ревизия **20261205.1**.
+
+[Download / Скачать ZIP](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.29-skill.zip) · [Release notes / Описание выпуска](docs/releases/0.6.29.md)
+
+SHA-256 `908c5e933a75872a4dd84bb269adadd84373b7776d01e937f36f188ed6eb1c9b` · 34 package files / 34 файла пакета.
+
+- Substantive task execution and its result belong in the bound task chat. READY or a delivery acknowledgement alone does not establish execution.
+- The manager retains checks, review and integration. Existing valid scope and permissions carry forward; already authorized work needs no repeated start request.
+
+- Содержательное выполнение задачи и её результат относятся к привязанному чату задачи. READY или подтверждение доставки сами по себе не подтверждают выполнение.
+- Проверки, ревью и интеграция остаются у менеджера. Действующие область и разрешения сохраняются; уже разрешённая работа не требует повторной просьбы о старте.
+
 # TokenBand 0.6.28 — experimental / экспериментальный выпуск
 
 Cumulative release / Накопленный выпуск · 4 December 2026 / 4 декабря 2026 года · revision / ревизия **20261204.1**.

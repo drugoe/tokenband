@@ -4,11 +4,11 @@
 
 Keep project work organised, resumable and independently checked. TokenBand gives AI agents a shared task list, a dedicated chat for each substantial task, and a clear process for reviewing and accepting results.
 
-**[Download ZIP](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.28-skill.zip)** · [Quick start](docs/quickstart.md) · [Example](docs/example.md) · [Русский](README.ru.md)
+**[Download ZIP](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.29-skill.zip)** · [Quick start](docs/quickstart.md) · [Example](docs/example.md) · [Русский](README.ru.md)
 
-**0.6.28** · **Experimental** · [**MIT**](LICENSE)
+**0.6.29** · **Experimental** · [**MIT**](LICENSE)
 
-SHA-256: `db44d951e5201fbd5eaab2c7c52b636c7e7009e05a4c5b0e17a90aa6d2e3b0ea`
+SHA-256: `908c5e933a75872a4dd84bb269adadd84373b7776d01e937f36f188ed6eb1c9b`
 
 ## What you get
 
@@ -21,12 +21,10 @@ Simple factual answers and meaning-preserving mechanical corrections stay direct
 
 ## Latest update
 
-- Native Codex routing checks ordinary command availability, without executable-content inspection, executable hash/provenance verification or runtime version/filename pinning.
-- Codex handling validates current read-state notifications by type and thread identity; read position is advisory, not turn progress, success or acceptance.
-- Cumulative instruction updates cover capability-based routing to available design skills for scoped UI work, with no automatic installation, payment or publication permission.
-- The optional common chat is discussion/proposal-only; each common-origin task requires explicit human authorization for its current scope before execution allocation/launch, with valid same-scope approval reusable.
+- Substantive task execution and its result belong in the bound task chat. READY or a delivery acknowledgement alone does not establish execution.
+- The manager retains checks, review and integration. Existing valid scope and permissions carry forward; already authorized work needs no repeated start request.
 
-See the [0.6.28 release notes](docs/releases/0.6.28.md).
+See the [0.6.29 release notes](docs/releases/0.6.29.md).
 
 ## How it fits
 
