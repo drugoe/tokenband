@@ -6,12 +6,12 @@
 
 Download the installation archive:
 
-- [tokenband-0.6.29-skill.zip](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.29-skill.zip)
-- SHA-256: `908c5e933a75872a4dd84bb269adadd84373b7776d01e937f36f188ed6eb1c9b`
+- [tokenband-0.6.30-skill.zip](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.30-skill.zip)
+- SHA-256: `b7b72d735288feae7cb3393b4d1352c82988e833749ea72dafbe97540c1d6f70`
 
-Version **0.6.29**, experimental; revision **20261205.1**. The archive contains 34 entries under `tokenband/`: `SKILL.md`, reference documents, templates and the optional Python worker with its supporting modules. It is an instruction set, not a finished configured environment. Use this checksum only for this exact archive.
+Version **0.6.30**, experimental; revision **20261229.1**. The archive contains 34 entries under `tokenband/`: `SKILL.md`, reference documents, templates and the optional Python worker with its supporting modules. It is an instruction set, not a finished configured environment. Use this checksum only for this exact archive.
 
-**Update note:** Task execution and its result stay in the bound task chat; READY is not execution. Manager checks and integration remain, and valid existing authorization needs no repeated start. See the [0.6.29 release notes](releases/0.6.29.md).
+**Update note:** Chief manager titles begin with ⭐, even when there is only one manager. Other active managers keep 🧑‍💼. A waiting status follows as the second icon, as in `⭐ 🙋 8 / Inbox`. Text role labels are no longer used. Sprint numbers and authority remain unchanged. See the [0.6.30 release notes](releases/0.6.30.md).
 
 ## 2. Place the skill for your host
 

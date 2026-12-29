@@ -4,11 +4,11 @@
 
 Keep project work organised, resumable and independently checked. TokenBand gives AI agents a shared task list, a dedicated chat for each substantial task, and a clear process for reviewing and accepting results.
 
-**[Download ZIP](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.29-skill.zip)** · [Quick start](docs/quickstart.md) · [Example](docs/example.md) · [Русский](README.ru.md)
+**[Download ZIP](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.30-skill.zip)** · [Quick start](docs/quickstart.md) · [Example](docs/example.md) · [Русский](README.ru.md)
 
-**0.6.29** · **Experimental** · [**MIT**](LICENSE)
+**0.6.30** · **Experimental** · [**MIT**](LICENSE)
 
-SHA-256: `908c5e933a75872a4dd84bb269adadd84373b7776d01e937f36f188ed6eb1c9b`
+SHA-256: `b7b72d735288feae7cb3393b4d1352c82988e833749ea72dafbe97540c1d6f70`
 
 ## What you get
 
@@ -21,10 +21,11 @@ Simple factual answers and meaning-preserving mechanical corrections stay direct
 
 ## Latest update
 
-- Substantive task execution and its result belong in the bound task chat. READY or a delivery acknowledgement alone does not establish execution.
-- The manager retains checks, review and integration. Existing valid scope and permissions carry forward; already authorized work needs no repeated start request.
+- Chief manager titles begin with ⭐, even when there is only one manager. Other active managers keep 🧑‍💼.
+- A waiting status follows as the second icon, as in `⭐ 🙋 8 / Inbox`. Text role labels are no longer used.
+- Sprint numbers and authority remain unchanged.
 
-See the [0.6.29 release notes](docs/releases/0.6.29.md).
+See the [0.6.30 release notes](docs/releases/0.6.30.md).
 
 ## How it fits
 

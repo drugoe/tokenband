@@ -1,3 +1,21 @@
+# TokenBand 0.6.30
+
+Experimental · revision 20261229.1 · MIT.
+
+- Chief manager titles begin with ⭐, even when there is only one manager. Other active managers keep 🧑‍💼.
+- A waiting status follows as the second icon, as in `⭐ 🙋 8 / Inbox`. Text role labels are no longer used.
+- Sprint numbers and authority remain unchanged.
+
+Экспериментальная версия · ревизия 20261229.1 · MIT.
+
+- Заголовок главного менеджера начинается с ⭐, даже если он единственный. У остальных активных менеджеров остаётся 🧑‍💼.
+- Статус ожидания идёт вторым значком, как в `⭐ 🙋 8 / Вход`. Текстовые метки роли больше не нужны.
+- Номера спринтов и полномочия сохраняются.
+
+[Download ZIP / Скачать ZIP](https://github.com/drugoe/tokenband/raw/refs/heads/main/tokenband-0.6.30-skill.zip) · [Release notes / Описание выпуска](docs/releases/0.6.30.md)
+
+SHA-256 `b7b72d735288feae7cb3393b4d1352c82988e833749ea72dafbe97540c1d6f70`
+
 # TokenBand 0.6.29 — experimental
 
 5 December / декабря 2026 · revision / ревизия **20261205.1**.
